@@ -12,6 +12,11 @@ for Windows and Android. UI is Thai.
 
 ---
 
+## สถานะล่าสุด (ตรวจ 2026-12-07)
+- `flutter analyze` สะอาด · เทสต์ **203 ผ่านทั้งหมด** (อัปเดต 2026-12-08)
+- แผนรอบ 2: เฟส 1 [~] ค้าง T4/T5 (รอดูหน้าจอด้วยตา) · เฟส 2 [~] เกือบเสร็จ · เฟส 3–8 [ ] ยังไม่เริ่ม
+- ตารางด้านล่างเป็นสถานะเก่า (ณ ตอนเพิ่มรูปภาพ) · รอบนี้ไม่ได้ build exe/APK ใหม่
+
 ## Status (after entry pictures)
 
 | Check | Result |
@@ -141,7 +146,32 @@ Decision: **no cloud server** — move data by file or over the same Wi-Fi, one 
 - **Tests (139):** 12 store/backup/sync (incl. malicious sync file), 3 editor/UI.
 - **Limits:** every sync resends all pictures (large worlds make big sync files; the Wi-Fi limit is 64 MB total); automatic backups embed pictures too, so they grow; Markdown export and the graph don't show pictures; not tried with a real Android file picker/camera roll.
 
+### 2026-12-06 — รองรับ NSL UI (nsl_ui) ครบ
+- **ธีม/สี:** `theme.dart` สร้าง `Palette` จาก `nsl.lyra.paper` (parity กับสีเดิมทุกช่อง ดู `test/nsl_ui_theme_test.dart` + `test/support/original_theme.dart`) ; ธีมจากไฟล์ `.nslt`, preset accent, สีกำหนดเอง เปลี่ยนสดทั้งแอป
+- **หน้าตั้งค่า "ธีมและสีเน้น"** (`lib/ui/appearance_settings.dart`): โหมด ตามระบบ/สว่าง/มืด + preset 8 ชุด + สีเอง (`NslAppearancePanel`), รายการธีม (กระดาษอุ่น, NSL Default, ไฟล์ของผู้ใช้), นำเข้า/ส่งออก/ลบ `.nslt`, คืนค่าเริ่มต้นทั้งหมด ; safe mode (ไม่มีตัวควบคุม) ใช้ตัวเลือกโหมดเดิม
+- **โหมดสว่าง/มืด:** ตัวควบคุมเป็นเจ้าของ (`themeControllerProvider`) ; ค่าเดิมใน `theme_prefs.json` ย้ายเข้าครั้งเดียวตอนเปิด แล้วรีเซ็ตเป็น system
+- **รูปทรง/ตัวอักษร/density ตามธีม:** `R.c(n)` แทน `BorderRadius.circular(n)` ทั้ง 48 จุด (คูณตาม `shape.md`, pill คงเดิม) ; `T._f` ผ่าน `type.fit` (scale/minSize) ; `buildTheme` ใช้ textTheme ที่คูณขนาด, density (เมื่อไม่ใช่ normal ; จอสัมผัสยก compact เป็น normal), มุมโค้ง dialog ; ค่าเริ่มต้นหน้าตาเท่าเดิม (มีเทสต์)
+- **สีตายตัวหมดจาก `lib/ui`:** ขีดเส้นประลิงก์เสีย → `C.dash`, เงา popup → `C.p.shadow` (โทนเงาเปลี่ยนจากน้ำตาลอุ่นเป็นสีเงาของธีม — ต่างเล็กน้อย) ; guard test ห้ามกลับมา
+- **core (NSL-UI):** `NslThemeController.select` เลือกธีมในตัว (เช่น `nsl.default`) ได้ (เพิ่มอย่างเดียว) + เทสต์ `controller_builtin_select_test.dart`
+- ผล: Lyra **163 เทสต์ผ่าน** (155 + 8 ใหม่), analyze สะอาด · NSL-UI analyze สะอาด ; เทสต์ NSL-UI ล้ม 2 ไฟล์ (`nsl_ui_theme`/`parity_dev` ที่ import `theme.dart` ของแอปจริง — ล้มตั้งแต่ก่อนเริ่มตามบันทึก NSL-UI เฟส 13) นอกนั้นผ่าน
+- **ยังไม่ได้ทำ:** ดูด้วยตา/รันจริงบน Windows-Android · ปุ่มนำเข้าด้วย file picker จริง (ทดสอบผ่านตัวควบคุม) · `T.ui` ยังใช้ IBM Plex Sans Thai (ฟอนต์จากธีมยังไม่ถูกนำมาใช้) · `BorderRadius` ของ canvas กราฟ (`Radius.circular(4)` ป้ายบนกราฟ) คงเดิมตั้งใจ · A7 (แทน widget เองด้วย `NslBadge/NslButton`) ยังไม่ทำ เพราะเปลี่ยนหน้าตา รอ Redesign
+
 ---
+
+### 2026-12-06 — Round 2, phase 1 (UI redesign): started — T1 desktop shell done
+- New `lib/ui/app_rail.dart` (84 px left rail: world mark, ภาพรวม / ไทม์ไลน์ / กราฟ, ตั้งค่า at the bottom).
+- `desktop_shell.dart`: rail | list column (340 px, now with the world switcher, "ใหม่" button and search) | content with a slim breadcrumb bar | backlinks panel. The old full-width top bar and the three tab buttons are gone. `Ctrl K` focuses search (`Ctrl F` still works).
+- Decisions: no "รายการ" rail item (the list column is always visible); no "ซิงก์" rail item (sync lives in settings); "แผนที่" will be added in phase 3. Tab label is now "ไทม์ไลน์" (was "เส้นเวลา" on PC; the dashboard button and phone still say "เส้นเวลา" until T4/T5).
+- `ui_smoke_test.dart` updated to the rail keys. 163 tests pass, `flutter analyze` clean. One phone test failed once under full-suite load and passed on rerun (looks flaky, not caused by this change).
+- **Phone bottom bar** is now five tabs: รายการ · ภาพรวม · ไทม์ไลน์ · กราฟ · ตั้งค่า (was รายการ · ค้นหา · โลก · ตั้งค่า). Search stays on the app-bar button. Tests updated + one new test (five labels, no overflow at 1.5× text). 164 tests pass.
+- **T2 decision — NOT done on purpose:** `NslBadge` / `NslButton` always draw in the theme's font family (Noto Sans Thai bundled by nsl_ui), while the rest of Lyra uses IBM Plex Sans Thai from google_fonts. Swapping them in would mix two Thai fonts on screen. Revisit when Lyra can hand its fonts to the theme (the known "fonts from theme not applied" limit). Lyra's own badge/buttons already follow the theme's shape/density through `R.c` and the palette.
+- **T3 (part 1):** body text now renders `**bold**`, `*italic*`, `***both***` (`parseInlineMarks` in `core/wiki_links.dart`; stored as plain text, so old data and the JSON/Markdown exports are unchanged). Editor toolbar: **B** / *I* / `[[ ]]` buttons + Ctrl B / Ctrl I (`toggleMark` wraps, or un-wraps, the selection). Headings and `#tag` buttons were NOT added (tags are their own field; headings need a larger renderer).
+- **T3 (part 2):** `Ctrl K` opens a search palette (`lib/ui/quick_search.dart`): entries by title/alias/text/tag (recent entries when empty) plus commands (new entry, overview, timeline, graph, settings); ↑ ↓ Enter Esc. The list column's own search keeps `Ctrl F`. A "ค้นหาทั้งโลก… Ctrl K" button sits in the content top bar. Desktop only for now.
+- Housekeeping: I ran `dart format` on `entry_editor.dart` once by mistake (80 columns); re-ran it at `-l 120` to match the project's style, but the file's diff against the earlier version is larger than the real change. 175 tests pass, analyze clean.
+- **T3 (part 3):** PC inspector (right column, 320 px) now holds the relations list, the related-events list and Backlinks; the reading column no longer repeats them (`EntryContent(relationsInline: false)`; phone keeps them inline). New `InvolvedEventsSection`. The map position block is left for phase 3.
+- **T4 (partial):** every "เส้นเวลา" label is now "ไทม์ไลน์" (dashboard button, timeline title, editor, sync summary). Dashboard / timeline / graph / settings / dialogs were NOT re-laid-out — they already follow the theme tokens; layout-level differences from the design remain.
+- 175 tests pass, analyze clean.
+- Still open in phase 1: T4 (dashboard / timeline / graph / settings / dialog reskin to the design), rest of T5 (phone detail / editor / dashboard screens). Not looked at by eye.
 
 ## Decisions that shape the app
 - **Links are by title** (`[[ท่าเรือ]]`, aliases also resolve); titles are unique per world.
@@ -156,14 +186,14 @@ Decision: **no cloud server** — move data by file or over the same Wi-Fi, one 
 - The Wi-Fi transport is **not encrypted** (signed only) — use it on a trusted network.
 - A calendar only names things; no month lengths, leap years or date arithmetic. One date per entry.
 - Graph positions are kept while the app runs but not saved to the database.
-- Bold / italic / `#tag` buttons are not in the editor (the body isn't rendered as Markdown yet).
-- Markdown export doesn't include timeline dates yet.
+- Headings and a `#tag` button are not in the editor (only bold / italic / `[[ ]]`; the body isn't fully rendered as Markdown).
 
 ## Not done yet
 1. **Run on a real Android phone** (typing with the Thai keyboard, `[[` autocomplete, file dialogs, back button, tap sizes).
 2. **Try Wi-Fi sync between the PC and the phone** (Windows Firewall prompt, Android networking).
 3. Automatic sync from a cloud folder (OneDrive / Drive) — possible later on top of the same engine.
 4. Plan phase 3: map pins, consistency checker, manuscript links, version history, wiki export.
+5. **Round-2 plan (UI redesign, maps, event timeline, export): see `plan.md`** — 8 phases, grouped by dependency and balanced by difficulty. Phases 1–2 are partly done; 3–8 are not started.
 
 ## How to run
 ```
@@ -175,3 +205,23 @@ flutter build apk --debug     # Android APK
 flutter build apk --release   # build\app\outputs\flutter-apk\app-release.apk
 flutter build windows --release
 ```
+
+## Round 2, phase 2 (event ordering) — mostly done
+- `lib/core/event_order.dart`: pure solver (`solveOrder`) — year ranges from "before/after other event (+min/max gap years)", cycle detection (Tarjan), contradictions with dated events. 12 tests.
+- Schema v4: `event_constraints` table + migration, tombstone kind `constraint`, `Repository.setOrdering/constraintsOfWorld/deleteConstraint`, sync (merge + tombstones + activity), backup JSON v3 (`constraints`; v2 files still import). Tests in sync_test, backup_test.
+- UI: editor section "ลำดับเทียบเหตุการณ์อื่น" (ก่อน/หลัง + ปีอย่างน้อย/อย่างมาก); timeline view lists undated-but-ordered events with "ประมาณ a–b" and a conflict banner.
+- T6 done: timeline cards expand on tap (body + "เปิดรายการ"); Markdown export (entry and world) includes the timeline date (`date:` front matter / `เวลา:`).
+- Not done: dedicated conflict screen / mobile polish, interleaving relative events into the year groups (currently a separate section). Not looked at by eye.
+- Phase 1 leftovers (T4/T5 reskin) still deferred pending visual review.
+
+## 2026-12-08 — Round 2, phase 2: เก็บงานที่ค้าง
+- **บั๊กที่เจอและแก้:** ตัวติดตามข้อมูล (ไทม์ไลน์ / ความสัมพันธ์ / เงื่อนไขลำดับ) ใช้ SQL `SELECT 1` เหมือนกัน drift จึงใช้สตรีมร่วมกัน ทำให้เพิ่ม/ลบเงื่อนไขลำดับแล้วหน้าไทม์ไลน์ไม่อัปเดต → แยก SQL แต่ละตัว + เทสต์ `test/watch_streams_test.dart`
+- เหตุการณ์ที่รู้แค่ลำดับแทรกอยู่ในไทม์ไลน์ตามกลุ่มปีแล้ว (`mergeOrder`: เงื่อนไขก่อน/หลังชนะการเรียงตามช่วงปี) · ตัวกรองมีผลกับเหตุการณ์เหล่านี้ด้วย
+- ส่วนท้ายไทม์ไลน์: "ลำดับขัดกัน (ยังไม่มีวันที่)" และ "ยังไม่มีวันที่" (รวมรายการประเภทเหตุการณ์ที่ยังไม่ได้ตั้งเวลา ซึ่งเดิมไม่แสดง)
+- หน้า "ลำดับขัดกัน" (`lib/ui/order_conflicts.dart`): เอาเงื่อนไขออกเมื่อผู้ใช้กดเอง หรือเปิดรายการไปแก้ ; จอแคบเป็นเต็มจอ · เทสต์ 320px ×1.5 ผ่าน
+- เหตุการณ์ที่มีวันที่แต่ขัดกันยังอยู่ตำแหน่งตามวันที่ พร้อมไอคอนเตือน (ดีไซน์ให้ย้ายไปท้ายไทม์ไลน์ — ทำเฉพาะเหตุการณ์ที่ไม่มีวันที่)
+- แก้เทสต์ที่ `tap()` ไม่โดนเป้า
+- **ยังไม่ได้ทำในเฟส 2:** แผงตั้งเวลา 3 โหมด (วันที่แน่นอน / ช่วงปี / เทียบเหตุการณ์อื่น) — ตัวแก้ไขยังเป็นสวิตช์ + ช่องวันสิ้นสุด + ส่วนลำดับ ; ปุ่มแนะนำวิธีแก้อัตโนมัติตามดีไซน์ ; ยังไม่ได้ดูด้วยตา
+- **ข้อสังเกตจากการอ่านโค้ด (ยังไม่ได้ทดสอบ):** ถ้าเปิดตัวแก้ไขค้างไว้ขณะซิงก์ การบันทึกครั้งถัดไปอาจเขียนทับเงื่อนไขลำดับที่ซิงก์เข้ามา
+- **แก้หลังรันจริงบน Windows:** ลากเลือกสีแล้วเกิด `PathAccessException` ที่ `ui-settings.json.tmp` → แก้ใน `../NSL-UI` (`theme_store.dart`, ดู CHANGELOG ที่นั่น) · Lyra 203 เทสต์ผ่าน · ย้าย `build/windows` เก่า (ผูกกับ `D:`) ไป `build/windows_old_D_drive`
+- 2026-12-08: พักงานไว้ตรงนี้ · commit + push แล้ว (NSL-UI push ก่อน เพราะ Lyra อ้าง `../NSL-UI`) · ถัดไป: ตัดสินใจเรื่องแผงตั้งเวลา 3 โหมด, ดูหน้าจอด้วยตา (T4/T5), ตรวจเรื่องตัวแก้ไขเปิดค้างขณะซิงก์

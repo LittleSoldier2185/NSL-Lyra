@@ -38,6 +38,7 @@ class Device {
       final entries = await repo.entriesOfWorld(w.id);
       final rels = await repo.relationsOfWorld(w.id);
       final tl = await repo.timelineOfWorld(w.id);
+      final cons = await repo.constraintsOfWorld(w.id);
       out[w.id] = {
         'name': w.name,
         'calendar': w.calendarConfig,
@@ -46,6 +47,7 @@ class Device {
             e.id: [e.type.name, e.title, decodeList(e.aliases), e.summary, e.body, e.status.name, decodeList(e.tags), decodeMap(e.fields)]
         },
         'relations': {for (final r in rels) r.id: [r.fromEntry, r.toEntry, r.type, r.inverseType, r.note]},
+        'constraints': {for (final c in cons) c.id: [c.entryId, c.otherId, c.after, c.minGap, c.maxGap]},
         'timeline': {
           for (final t in tl)
             t.entry.id: [t.start.year, t.start.month, t.start.day, t.end?.year, t.end?.month, t.end?.day, (t.participantIds.toList()..sort())]
@@ -302,6 +304,74 @@ void main() {
     expect(await a.repo.relationsOfWorld(w.id), isEmpty);
     expect(await a.repo.timelineOfWorld(w.id), isEmpty);
     expect(await a.fingerprint(), await b.fingerprint());
+  });
+
+  group('event ordering (before / after)', () {
+    Future<(Entry, Entry, Entry)> three() async {
+      final w = await a.repo.createWorld('w');
+      final war = await a.repo.createEntry(worldId: w.id, type: EntryType.event, title: 'war');
+      final guild = await a.repo.createEntry(worldId: w.id, type: EntryType.org, title: 'guild');
+      final take = await a.repo.createEntry(worldId: w.id, type: EntryType.event, title: 'take');
+      await a.repo.setTimeline(war.id, start: const WorldDate(312));
+      return (war, guild, take);
+    }
+
+    test('conditions travel, change, and their removal travels too', () async {
+      final (war, guild, take) = await three();
+      await a.repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true, minGap: 1), OrderInput(otherId: guild.id, after: false)]);
+      await syncBoth(a, b);
+      expect(await b.fingerprint(), await a.fingerprint());
+      expect(await b.repo.constraintsOfWorld(war.worldId), hasLength(2));
+
+      a.tick(30);
+      b.tick(60);
+      await b.repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true, minGap: 5)]); // edit one, remove one
+      final (_, reports) = await syncBoth(b, a);
+      expect(reports.single.constraintsChanged, greaterThan(0));
+      expect(await a.fingerprint(), await b.fingerprint());
+      final left = await a.repo.constraintsOfWorld(war.worldId);
+      expect(left.single.minGap, 5);
+    });
+
+    test('an unchanged save keeps the id and stamp (autosave must not look like an edit)', () async {
+      final (war, _, take) = await three();
+      await a.repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true)]);
+      final before = (await a.repo.constraintsOfWorld(war.worldId)).single;
+      a.tick(100);
+      await a.repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true)]);
+      final again = (await a.repo.constraintsOfWorld(war.worldId)).single;
+      expect(again.id, before.id);
+      expect(again.modified, before.modified);
+    });
+
+    test('deleting the entry deletes its conditions on both devices', () async {
+      final (war, _, take) = await three();
+      await a.repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true)]);
+      await syncBoth(a, b);
+      a.tick(30);
+      b.tick(60);
+      await b.repo.deleteEntry(war.id);
+      await syncBoth(b, a);
+      expect(await a.repo.constraintsOfWorld(war.worldId), isEmpty);
+      expect(await a.fingerprint(), await b.fingerprint());
+    });
+
+    test('self references, other worlds and repeated pairs are not stored', () async {
+      final (war, guild, take) = await three();
+      final w2 = await a.repo.createWorld('other');
+      final foreign = await a.repo.createEntry(worldId: w2.id, type: EntryType.event, title: 'foreign');
+      await a.repo.setOrdering(take.id, [
+        OrderInput(otherId: take.id, after: true),
+        OrderInput(otherId: foreign.id, after: true),
+        OrderInput(otherId: war.id, after: true, minGap: 1),
+        OrderInput(otherId: war.id, after: true, minGap: 9, maxGap: 3), // last wins; swapped bounds are fixed
+        OrderInput(otherId: guild.id, after: false),
+      ]);
+      final cs = await a.repo.constraintsOfWorld(war.worldId);
+      expect(cs, hasLength(2));
+      final w = cs.firstWhere((c) => c.otherId == war.id);
+      expect((w.minGap, w.maxGap), (3, 9));
+    });
   });
 
   test('renaming an entry carries the rewritten [[links]] in OTHER entries to the other device', () async {

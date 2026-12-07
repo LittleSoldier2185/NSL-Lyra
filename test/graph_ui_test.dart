@@ -41,9 +41,7 @@ void main() {
     if (size.width >= 900) {
       await tester.tap(find.text('กราฟ').first);
     } else {
-      await tester.tap(find.text('โลก').last);
-      await settle(tester);
-      await tester.tap(find.text('กราฟ'));
+      await tester.tap(find.text('กราฟ').last); // bottom bar tab
     }
     await settle(tester);
     return tester.state<GraphViewState>(find.byType(GraphView));

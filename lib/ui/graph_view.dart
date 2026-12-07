@@ -321,9 +321,9 @@ class _ZoomButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: C.bg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: C.lineInput)),
+        shape: RoundedRectangleBorder(borderRadius: R.c(8), side: BorderSide(color: C.lineInput)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: R.c(8),
           onTap: onTap,
           child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 18, color: C.inkSoft)),
         ),
@@ -426,8 +426,8 @@ class _SelectionCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: C.bg,
             border: Border.all(color: C.lineInput),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [BoxShadow(color: const Color(0xFF3C2814).withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 8))],
+            borderRadius: R.c(12),
+            boxShadow: [BoxShadow(color: C.p.shadow.withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 8))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [

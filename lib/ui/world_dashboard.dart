@@ -32,7 +32,7 @@ class WorldDashboard extends ConsumerWidget {
       Text('${stats.total} รายการ · $worldCount โลกในเครื่อง', style: T.ui(14, color: C.inkSoft)),
       const SizedBox(height: 14),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        if (onOpenTimeline != null) _pill('เส้นเวลา', onOpenTimeline!, icon: Icons.timeline),
+        if (onOpenTimeline != null) _pill('ไทม์ไลน์', onOpenTimeline!, icon: Icons.timeline),
         if (onOpenGraph != null) _pill('กราฟ', onOpenGraph!, icon: Icons.hub_outlined),
         _pill('สลับโลก', () => showWorldDialog(context, ref)),
         _pill('+ โลกใหม่', () => createWorldFlow(context, ref)),
@@ -53,7 +53,7 @@ class WorldDashboard extends ConsumerWidget {
           for (final s in EntryStatus.values)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: statusMeta[s]!.bg, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: statusMeta[s]!.bg, borderRadius: R.c(8)),
               child: Text('${statusMeta[s]!.label}  ${stats.byStatus[s]}', style: T.ui(14, w: FontWeight.w500, color: statusMeta[s]!.fg)),
             ),
         ]),
@@ -98,7 +98,7 @@ class WorldDashboard extends ConsumerWidget {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: danger ? C.accentLine : C.lineInput),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: R.c(8)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 18, color: C.inkSoft), const SizedBox(width: 6)],
@@ -141,7 +141,7 @@ class _TypeBars extends StatelessWidget {
                   child: Container(
                     width: n == 0 ? 0 : (c.maxWidth * n / max).clamp(6, c.maxWidth),
                     height: 12,
-                    decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: BorderRadius.circular(3)),
+                    decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(3)),
                   ),
                 );
               }),

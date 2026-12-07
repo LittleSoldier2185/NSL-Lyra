@@ -29,6 +29,7 @@ class SyncReport {
   int entriesDeleted = 0;
   int relationsChanged = 0;
   int timelineChanged = 0;
+  int constraintsChanged = 0;
 
   /// The world was deleted on the other device and has been deleted here too.
   bool worldDeleted = false;
@@ -42,7 +43,7 @@ class SyncReport {
   bool get changed =>
       createdWorld ||
       worldDeleted ||
-      entriesAdded + entriesUpdated + entriesDeleted + relationsChanged + timelineChanged + conflicts + renamed > 0;
+      entriesAdded + entriesUpdated + entriesDeleted + relationsChanged + timelineChanged + constraintsChanged + conflicts + renamed > 0;
 
   String get summary {
     if (!changed) return '“$worldName”: ข้อมูลตรงกันอยู่แล้ว';
@@ -53,7 +54,8 @@ class SyncReport {
       if (entriesUpdated > 0) 'อัปเดต $entriesUpdated รายการ',
       if (entriesDeleted > 0) 'ลบ $entriesDeleted รายการ',
       if (relationsChanged > 0) 'ความสัมพันธ์ $relationsChanged',
-      if (timelineChanged > 0) 'เส้นเวลา $timelineChanged',
+      if (timelineChanged > 0) 'ไทม์ไลน์ $timelineChanged',
+      if (constraintsChanged > 0) 'ลำดับเหตุการณ์ $constraintsChanged',
       if (conflicts > 0) 'ชนกัน $conflicts (เก็บสำเนา “ขัดแย้ง” ไว้)',
       if (renamed > 0) 'เปลี่ยนชื่อที่ซ้ำ $renamed',
     ];
@@ -76,12 +78,14 @@ class _Snapshot {
     required this.relations,
     required this.timeline,
     required this.tombstones,
+    this.constraints = const [],
   });
   final World world;
   final List<Entry> entries;
   final List<Relation> relations;
   final List<_Tl> timeline;
   final List<Tombstone> tombstones;
+  final List<EventConstraint> constraints;
 }
 
 /// Merges worlds between devices.
@@ -203,6 +207,9 @@ class SyncService {
     for (final t in s.timeline) {
       see(t.event.modified);
     }
+    for (final c in s.constraints) {
+      see(c.modified);
+    }
     for (final t in s.tombstones) {
       see(t.deletedAt);
     }
@@ -321,6 +328,32 @@ class SyncService {
         }
       }
 
+      // ---------- event ordering ----------
+      final lC = {for (final c in local.constraints) c.id: c};
+      final rC = {for (final c in remote.constraints) c.id: c};
+      for (final id in {...lC.keys, ...rC.keys}) {
+        final l = lC[id], r = rC[id];
+        if (l != null && r != null) {
+          if (_conKey(l) == _conKey(r)) continue;
+          if (_remoteWins(r.modified, l.modified, _conKey(r), _conKey(l))) {
+            await _db.into(_db.eventConstraints).insertOnConflictUpdate(r);
+            report.constraintsChanged++;
+          }
+        } else if (l != null) {
+          final t = remoteTomb['constraint|$id'];
+          if (t != null && _s(t.deletedAt) >= _s(l.modified)) {
+            await (_db.delete(_db.eventConstraints)..where((x) => x.id.equals(id))).go();
+            report.constraintsChanged++;
+          }
+        } else if (r != null) {
+          final t = localTomb['constraint|$id'];
+          if (t != null && _s(t.deletedAt) >= _s(r.modified)) continue;
+          if (!liveIds.contains(r.entryId) || !liveIds.contains(r.otherId)) continue; // an endpoint was deleted
+          await _db.into(_db.eventConstraints).insertOnConflictUpdate(r);
+          report.constraintsChanged++;
+        }
+      }
+
       // ---------- timeline ----------
       final lT = {for (final t in local.timeline) t.event.entryId: t};
       final rT = {for (final t in remote.timeline) t.event.entryId: t};
@@ -427,8 +460,9 @@ class SyncService {
     final entries = {for (final e in await repo.entriesOfWorld(worldId)) e.id: e.modified};
     final rels = {for (final r in await repo.relationsOfWorld(worldId)) r.id: r.modified};
     final tls = {for (final t in await _timelineOf(worldId)) t.event.entryId: t.event.modified};
+    final cons = {for (final c in await repo.constraintsOfWorld(worldId)) c.id: c.modified};
     for (final t in tombs) {
-      final live = switch (t.kind) { 'entry' => entries[t.recordId], 'relation' => rels[t.recordId], _ => tls[t.recordId] };
+      final live = switch (t.kind) { 'entry' => entries[t.recordId], 'relation' => rels[t.recordId], 'constraint' => cons[t.recordId], _ => tls[t.recordId] };
       if (live != null && _s(live) > _s(t.deletedAt)) {
         await (_db.delete(_db.tombstones)..where((x) => x.kind.equals(t.kind) & x.recordId.equals(t.recordId))).go();
       }
@@ -450,6 +484,8 @@ class SyncService {
         (decodeMap(e.fields).entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((x) => [x.key, x.value]).toList(),
         e.imagePath,
       ]);
+
+  String _conKey(EventConstraint c) => jsonEncode([c.entryId, c.otherId, c.after, c.minGap, c.maxGap]);
 
   String _relKey(Relation r) => jsonEncode([r.fromEntry, r.toEntry, r.type, r.inverseType, r.note]);
 
@@ -488,6 +524,7 @@ class SyncService {
       relations: await repo.relationsOfWorld(worldId),
       timeline: await _timelineOf(worldId),
       tombstones: await (_db.select(_db.tombstones)..where((t) => t.worldId.equals(worldId))).get(),
+      constraints: await repo.constraintsOfWorld(worldId),
     );
   }
 
@@ -525,6 +562,10 @@ class SyncService {
         'relations': [
           for (final r in s.relations)
             {'id': r.id, 'from': r.fromEntry, 'to': r.toEntry, 'type': r.type, 'inverseType': r.inverseType, 'note': r.note, 'modified': _iso(r.modified)},
+        ],
+        'constraints': [
+          for (final c in s.constraints)
+            {'id': c.id, 'entry': c.entryId, 'other': c.otherId, 'after': c.after, 'minGap': c.minGap, 'maxGap': c.maxGap, 'modified': _iso(c.modified)},
         ],
         'timeline': [
           for (final t in s.timeline)
@@ -616,6 +657,18 @@ class SyncService {
       for (final t in ((j['tombstones'] ?? const []) as List).cast<Map>())
         Tombstone(kind: t['kind'] as String, recordId: t['id'] as String, worldId: wid, deletedAt: _t(t['deletedAt'])),
     ];
-    return _Snapshot(world: world, entries: entries, relations: relations, timeline: timeline, tombstones: tombstones);
+    final constraints = [
+      for (final c in ((j['constraints'] ?? const []) as List).cast<Map>())
+        EventConstraint(
+          id: c['id'] as String,
+          entryId: c['entry'] as String,
+          otherId: c['other'] as String,
+          after: c['after'] == true,
+          minGap: c['minGap'] as int?,
+          maxGap: c['maxGap'] as int?,
+          modified: _t(c['modified']),
+        ),
+    ];
+    return _Snapshot(world: world, entries: entries, relations: relations, timeline: timeline, tombstones: tombstones, constraints: constraints);
   }
 }

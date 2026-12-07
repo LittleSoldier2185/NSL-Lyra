@@ -104,7 +104,7 @@ class _MobileListPageState extends ConsumerState<MobileListPage> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: C.accent,
         foregroundColor: C.bg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: R.c(16)),
         onPressed: _new,
         child: const Icon(Icons.add, size: 28),
       ),
@@ -112,24 +112,27 @@ class _MobileListPageState extends ConsumerState<MobileListPage> {
         height: 68,
         backgroundColor: C.bgBar,
         indicatorColor: C.navIndicator,
-        selectedIndex: _searching ? 1 : 0,
+        selectedIndex: 0,
         labelTextStyle: WidgetStatePropertyAll(T.ui(11)),
         onDestinationSelected: (i) {
           switch (i) {
             case 0:
               if (_searching) _toggleSearch();
             case 1:
-              if (!_searching) _toggleSearch();
-            case 2:
               context.push('/world');
+            case 2:
+              context.push('/timeline');
             case 3:
+              context.push('/graph');
+            case 4:
               context.push('/settings');
           }
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.menu), label: 'รายการ'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'ค้นหา'),
-          NavigationDestination(icon: Icon(Icons.public), label: 'โลก'),
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'ภาพรวม'),
+          NavigationDestination(icon: Icon(Icons.timeline), label: 'ไทม์ไลน์'),
+          NavigationDestination(icon: Icon(Icons.hub_outlined), label: 'กราฟ'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'ตั้งค่า'),
         ],
       ),
@@ -189,7 +192,7 @@ class _MobileDetailPageState extends ConsumerState<MobileDetailPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: _tab == i ? C.bg : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: _tab == i ? C.bg : Colors.transparent, borderRadius: R.c(8)),
               child: Text(label, style: T.ui(14, w: _tab == i ? FontWeight.w600 : FontWeight.w400, color: _tab == i ? C.ink : C.inkSoft)),
             ),
           ),
@@ -224,7 +227,7 @@ class _MobileDetailPageState extends ConsumerState<MobileDetailPage> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
         EntryContent(entry: entry, mobile: true, onOpen: (e) => _openRoute(context, ref, e), tabBar: Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: C.bgChip, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(10)),
           child: Row(children: [tab(0, 'เนื้อหา'), tab(1, 'Backlinks · $n')]),
         ), showBody: _tab == 0),
         if (_tab == 1) BacklinksList(entry: entry, onOpen: (e) => _openRoute(context, ref, e)),

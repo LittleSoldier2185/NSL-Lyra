@@ -55,7 +55,7 @@ Future<Entry?> createFromBrokenLink(BuildContext context, WidgetRef ref, String 
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, t),
             child: Row(children: [
-              Container(width: 10, height: 10, decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: BorderRadius.circular(2))),
+              Container(width: 10, height: 10, decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(2))),
               const SizedBox(width: 12),
               Text(typeMeta[t]!.label, style: T.ui(15)),
             ]),

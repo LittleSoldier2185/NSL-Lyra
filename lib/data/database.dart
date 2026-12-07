@@ -99,8 +99,27 @@ class EventParticipants extends Table {
   Set<Column> get primaryKey => {eventEntryId, participantId};
 }
 
+/// "[entryId] happens after/before [otherId]" — places an event on the timeline relative to another one,
+/// optionally by a number of years. An entry with no date of its own can still be ordered this way.
+class EventConstraints extends Table {
+  TextColumn get id => text()();
+  @ReferenceName('constraintsOwned')
+  TextColumn get entryId => text().references(Entries, #id, onDelete: KeyAction.cascade)();
+  @ReferenceName('constraintsPointedAt')
+  TextColumn get otherId => text().references(Entries, #id, onDelete: KeyAction.cascade)();
+
+  /// true = [entryId] is after [otherId]; false = before.
+  BoolColumn get after => boolean()();
+  IntColumn get minGap => integer().nullable()();
+  IntColumn get maxGap => integer().nullable()();
+  DateTimeColumn get modified => dateTime().withDefault(Constant(DateTime.fromMillisecondsSinceEpoch(0)))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Records that something was deleted, so a sync can tell "deleted here" from "never seen here".
-/// [kind] is 'entry', 'relation' or 'timeline' (the entry whose date was cleared).
+/// [kind] is 'entry', 'relation', 'constraint' or 'timeline' (the entry whose date was cleared).
 class Tombstones extends Table {
   TextColumn get kind => text()();
   TextColumn get recordId => text()();
@@ -111,7 +130,7 @@ class Tombstones extends Table {
   Set<Column> get primaryKey => {kind, recordId};
 }
 
-@DriftDatabase(tables: [Worlds, Entries, Relations, TimelineEvents, EventParticipants, Tombstones])
+@DriftDatabase(tables: [Worlds, Entries, Relations, TimelineEvents, EventParticipants, EventConstraints, Tombstones])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_open());
 
@@ -119,7 +138,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -143,6 +162,9 @@ class AppDatabase extends _$AppDatabase {
                 'UPDATE relations SET modified = COALESCE((SELECT updated FROM entries WHERE entries.id = relations.from_entry), 0)');
             await customStatement(
                 'UPDATE timeline_events SET modified = COALESCE((SELECT updated FROM entries WHERE entries.id = timeline_events.entry_id), 0)');
+          }
+          if (from < 4) {
+            await m.createTable(eventConstraints);
           }
         },
         beforeOpen: (details) async {

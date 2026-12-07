@@ -44,7 +44,14 @@ class _LinkedParagraphState extends ConsumerState<LinkedParagraph> {
     final spans = <InlineSpan>[];
     for (final seg in parseBody(widget.text)) {
       if (!seg.isLink) {
-        spans.add(TextSpan(text: seg.text));
+        for (final run in parseInlineMarks(seg.text)) {
+          spans.add(TextSpan(
+            text: run.text,
+            style: run.bold || run.italic
+                ? TextStyle(fontWeight: run.bold ? FontWeight.w700 : null, fontStyle: run.italic ? FontStyle.italic : null)
+                : null,
+          ));
+        }
         continue;
       }
       final target = repo.resolveLink(all, seg.text);
@@ -64,7 +71,7 @@ class _LinkedParagraphState extends ConsumerState<LinkedParagraph> {
         mouseCursor: SystemMouseCursors.click,
         style: target != null
             ? TextStyle(color: C.accent, decoration: TextDecoration.underline, decorationColor: C.accentLine)
-            : TextStyle(color: C.inkFaint, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dashed, decorationColor: Color(0xFFB5AB9C)),
+            : TextStyle(color: C.inkFaint, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dashed, decorationColor: C.dash),
       ));
     }
     return Text.rich(TextSpan(children: spans, style: widget.style));
@@ -80,7 +87,7 @@ class StatusBadge extends StatelessWidget {
     final m = statusMeta[status]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: m.bg, borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: m.bg, borderRadius: R.c(4)),
       child: Text(m.label, style: T.ui(12, w: FontWeight.w500, color: m.fg)),
     );
   }
@@ -88,10 +95,13 @@ class StatusBadge extends StatelessWidget {
 
 /// Main reading view for an entry. [mobile] switches to the compact layout.
 class EntryContent extends ConsumerWidget {
-  const EntryContent({super.key, required this.entry, required this.onOpen, this.mobile = false, this.tabBar, this.showBody = true});
+  const EntryContent({super.key, required this.entry, required this.onOpen, this.mobile = false, this.tabBar, this.showBody = true, this.relationsInline = true});
   final Entry entry;
   final void Function(Entry) onOpen;
   final bool mobile;
+
+  /// false on PC: relations and related events live in the right-hand inspector instead.
+  final bool relationsInline;
 
   /// Android: tab switcher shown under the summary; with [showBody] false
   /// only the header and tab bar render (the caller shows the other tab).
@@ -109,7 +119,6 @@ class EntryContent extends ConsumerWidget {
     final cal = ref.watch(calendarProvider);
     final byId = {for (final e in ref.watch(allEntriesProvider)) e.id: e};
     final own = timeline.where((t) => t.entry.id == entry.id).firstOrNull;
-    final involvedIn = timeline.where((t) => t.participantIds.contains(entry.id)).toList();
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -131,11 +140,11 @@ class EntryContent extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => showImageViewer(context, entry.imagePath!, entry.title),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: R.c(10),
               child: Container(
                 width: double.infinity,
                 height: mobile ? 220 : 340,
-                decoration: BoxDecoration(color: C.bgPanel, border: Border.all(color: C.border), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: C.bgPanel, border: Border.all(color: C.border), borderRadius: R.c(10)),
                 child: EntryImage(entry.imagePath!, fit: BoxFit.contain),
               ),
             ),
@@ -152,7 +161,7 @@ class EntryContent extends ConsumerWidget {
           for (final t in tags)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: C.bgChip, borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(4)),
               child: Text('#$t', style: T.ui(12, color: C.inkSoft)),
             ),
         ]),
@@ -173,7 +182,7 @@ class EntryContent extends ConsumerWidget {
                   onTap: () => onOpen(byId[id]!),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: C.accentTint, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: C.accentTint, borderRadius: R.c(4)),
                     child: Text(byId[id]!.title, style: T.ui(12, color: C.accent)),
                   ),
                 ),
@@ -200,26 +209,48 @@ class EntryContent extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 14),
             child: LinkedParagraph(text: p.trim(), onOpen: onOpen, style: T.serif(mobile ? 15 : 16, color: C.body, h: mobile ? 1.8 : 1.85)),
           ),
-      if (showBody) ...[
+      if (showBody && relationsInline) ...[
         const SizedBox(height: 8),
         RelationsSection(entry: entry, onOpen: onOpen),
-        if (involvedIn.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          Text('เหตุการณ์ที่เกี่ยวข้อง', style: T.ui(13, w: FontWeight.w600, color: C.inkSoft)),
-          const SizedBox(height: 6),
-          for (final t in involvedIn)
-            InkWell(
-              onTap: () => onOpen(t.entry),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: mobile ? 120 : 170, child: Text(cal.formatSpan(t.start, t.end), style: T.ui(12, color: C.inkFaint))),
-                  Expanded(child: Text(t.entry.title, style: T.ui(14, w: FontWeight.w600, color: typeMeta[t.entry.type]!.color))),
-                ]),
-              ),
-            ),
-        ],
+        InvolvedEventsSection(entry: entry, onOpen: onOpen, mobile: mobile),
       ],
+    ]);
+  }
+}
+
+/// Timeline events this entry takes part in (shown under the relations).
+class InvolvedEventsSection extends ConsumerWidget {
+  const InvolvedEventsSection({super.key, required this.entry, required this.onOpen, this.mobile = false});
+  final Entry entry;
+  final void Function(Entry) onOpen;
+  final bool mobile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(timelineProvider).value ?? const <TimelineItem>[];
+    final cal = ref.watch(calendarProvider);
+    final involvedIn = timeline.where((t) => t.participantIds.contains(entry.id)).toList();
+    if (involvedIn.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(height: mobile ? 22 : 16),
+      Text('เหตุการณ์ที่เกี่ยวข้อง', style: T.ui(13, w: FontWeight.w600, color: C.inkSoft)),
+      const SizedBox(height: 6),
+      for (final t in involvedIn)
+        InkWell(
+          onTap: () => onOpen(t.entry),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: mobile
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: 120, child: Text(cal.formatSpan(t.start, t.end), style: T.ui(12, color: C.inkFaint))),
+                    Expanded(child: Text(t.entry.title, style: T.ui(14, w: FontWeight.w600, color: typeMeta[t.entry.type]!.color))),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(cal.formatSpan(t.start, t.end), style: T.ui(12, color: C.inkFaint)),
+                    Text(t.entry.title, style: T.ui(14, w: FontWeight.w600, color: typeMeta[t.entry.type]!.color)),
+                  ]),
+          ),
+        ),
     ]);
   }
 }
@@ -305,7 +336,7 @@ class RelationsSection extends ConsumerWidget {
       Text('ความสัมพันธ์', style: T.ui(13, w: FontWeight.w600, color: C.inkSoft)),
       const SizedBox(height: 10),
       Container(
-        decoration: BoxDecoration(border: Border.all(color: C.line), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(border: Border.all(color: C.line), borderRadius: R.c(10)),
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           ...rows,
@@ -409,7 +440,7 @@ class BacklinksList extends ConsumerWidget {
     if (backlinks.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(border: Border.all(color: C.border), borderRadius: R.c(8)),
         child: Text('ยังไม่มีรายการใดอ้างถึง — อาจเป็นรายการกำพร้า', style: T.ui(13, color: C.inkFaint, h: 1.6)),
       );
     }
@@ -418,15 +449,15 @@ class BacklinksList extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: R.c(8),
             onTap: () => onOpen(b.entry),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.line), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.line), borderRadius: R.c(8)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: typeMeta[b.entry.type]!.color, borderRadius: BorderRadius.circular(2))),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: typeMeta[b.entry.type]!.color, borderRadius: R.c(2))),
                   const SizedBox(width: 8),
                   Expanded(child: Text(b.entry.title, style: T.ui(13, w: FontWeight.w600))),
                 ]),
@@ -440,7 +471,8 @@ class BacklinksList extends ConsumerWidget {
   }
 }
 
-/// Right-hand column on PC.
+/// Right-hand inspector on PC: relations, related events and backlinks of the open entry.
+/// (Map position joins here with the map feature.)
 class BacklinksPanel extends ConsumerWidget {
   const BacklinksPanel({super.key, required this.entry, required this.onOpen});
   final Entry entry;
@@ -450,9 +482,12 @@ class BacklinksPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final n = ref.read(repositoryProvider).backlinksFor(ref.watch(allEntriesProvider), entry).length;
     return Container(
-      width: 300,
+      width: 320,
       decoration: BoxDecoration(color: C.bgPanel, border: Border(left: BorderSide(color: C.line))),
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 20), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(18, 20, 18, 24), children: [
+        RelationsSection(entry: entry, onOpen: onOpen),
+        InvolvedEventsSection(entry: entry, onOpen: onOpen),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 18), child: Divider(height: 1, color: C.lineSoft)),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Expanded(child: Text('Backlinks', style: T.serif(15, w: FontWeight.w600))),
           Text('$n รายการอ้างถึง', style: T.ui(12, color: C.inkFaint)),

@@ -23,6 +23,14 @@ class RelationView {
   final String label;
 }
 
+/// One "after / before" condition to store for an entry.
+class OrderInput {
+  const OrderInput({required this.otherId, required this.after, this.minGap, this.maxGap});
+  final String otherId;
+  final bool after;
+  final int? minGap, maxGap;
+}
+
 class TimelineItem {
   const TimelineItem({required this.entry, required this.start, this.end, this.participantIds = const []});
   final Entry entry;
@@ -143,8 +151,10 @@ class Repository {
     return items;
   }
 
+  // drift shares one stream between identical queries (and keeps the first one's readsFrom),
+  // so every 'SELECT 1' watcher below needs its own SQL text.
   Stream<List<TimelineItem>> watchTimeline(String worldId) => db
-      .customSelect('SELECT 1', readsFrom: {db.timelineEvents, db.eventParticipants, db.entries})
+      .customSelect('SELECT 1 AS timeline_watch', readsFrom: {db.timelineEvents, db.eventParticipants, db.entries})
       .watch()
       .asyncMap((_) => timelineOfWorld(worldId));
 
@@ -175,7 +185,7 @@ class Repository {
   }
 
   Stream<List<Relation>> watchRelationsOfWorld(String worldId) => db
-      .customSelect('SELECT 1', readsFrom: {db.relations, db.entries})
+      .customSelect('SELECT 1 AS relation_watch', readsFrom: {db.relations, db.entries})
       .watch()
       .asyncMap((_) => relationsOfWorld(worldId));
 
@@ -453,6 +463,70 @@ class Repository {
   Stream<List<Relation>> watchRelationsOf(String entryId) => (db.select(db.relations)
         ..where((r) => r.fromEntry.equals(entryId) | r.toEntry.equals(entryId)))
       .watch();
+
+  // ---- Event ordering (before / after another event) ----
+
+  Future<List<EventConstraint>> constraintsOfWorld(String worldId) {
+    final q = db.select(db.eventConstraints).join([
+      innerJoin(db.entries, db.entries.id.equalsExp(db.eventConstraints.entryId)),
+    ])
+      ..where(db.entries.worldId.equals(worldId));
+    return q.map((r) => r.readTable(db.eventConstraints)).get();
+  }
+
+  Stream<List<EventConstraint>> watchConstraintsOfWorld(String worldId) => db
+      .customSelect('SELECT 1 AS constraint_watch', readsFrom: {db.eventConstraints, db.entries})
+      .watch()
+      .asyncMap((_) => constraintsOfWorld(worldId));
+
+  /// Makes [wanted] the complete set of ordering conditions owned by [entryId].
+  /// Unchanged rows keep their id and stamp, removed ones leave a tombstone. Conditions that point at
+  /// the entry itself or at an entry of another world are ignored; a repeated (other, after) pair keeps the last.
+  Future<void> setOrdering(String entryId, List<OrderInput> wanted) => db.transaction(() async {
+        final entry = await (db.select(db.entries)..where((e) => e.id.equals(entryId))).getSingleOrNull();
+        if (entry == null) return;
+        final sameWorld = {for (final e in await entriesOfWorld(entry.worldId)) e.id};
+        final want = <String, OrderInput>{};
+        for (final w in wanted) {
+          if (w.otherId == entryId || !sameWorld.contains(w.otherId)) continue;
+          final lo = w.minGap, hi = w.maxGap;
+          want['${w.otherId}|${w.after}'] =
+              OrderInput(otherId: w.otherId, after: w.after, minGap: lo != null && hi != null && lo > hi ? hi : lo, maxGap: lo != null && hi != null && lo > hi ? lo : hi);
+        }
+        final have = await (db.select(db.eventConstraints)..where((c) => c.entryId.equals(entryId))).get();
+        final seen = <String>{};
+        for (final c in have) {
+          final key = '${c.otherId}|${c.after}';
+          final w = want[key];
+          if (w == null || !seen.add(key)) {
+            await (db.delete(db.eventConstraints)..where((x) => x.id.equals(c.id))).go();
+            await _tombstone('constraint', c.id, entry.worldId);
+          } else if (w.minGap != c.minGap || w.maxGap != c.maxGap) {
+            await (db.update(db.eventConstraints)..where((x) => x.id.equals(c.id)))
+                .write(EventConstraintsCompanion(minGap: Value(w.minGap), maxGap: Value(w.maxGap), modified: Value(now())));
+          }
+        }
+        for (final w in want.values) {
+          if (seen.contains('${w.otherId}|${w.after}')) continue;
+          await db.into(db.eventConstraints).insert(EventConstraintsCompanion.insert(
+                id: newId(),
+                entryId: entryId,
+                otherId: w.otherId,
+                after: w.after,
+                minGap: Value(w.minGap),
+                maxGap: Value(w.maxGap),
+                modified: Value(now()),
+              ));
+        }
+      });
+
+  Future<void> deleteConstraint(String id) => db.transaction(() async {
+        final c = await (db.select(db.eventConstraints)..where((t) => t.id.equals(id))).getSingleOrNull();
+        if (c == null) return;
+        final e = await (db.select(db.entries)..where((x) => x.id.equals(c.entryId))).getSingle();
+        await (db.delete(db.eventConstraints)..where((t) => t.id.equals(id))).go();
+        await _tombstone('constraint', id, e.worldId);
+      });
 
   // ---- Search ----
 

@@ -19,14 +19,14 @@ class TypeChips extends ConsumerWidget {
     Widget chip(EntryType? t, String label, int count) {
       final on = current == t;
       return InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: R.c(999),
         onTap: () => ref.read(typeFilterProvider.notifier).set(t),
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: mobile ? 12 : 9, vertical: mobile ? 7 : 4),
           decoration: BoxDecoration(
             color: on ? C.ink : Colors.transparent,
             border: Border.all(color: on ? C.ink : C.lineInput),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: R.c(999),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(label, style: T.ui(mobile ? 13 : 12, color: on ? C.bg : C.chipText)),
@@ -89,7 +89,7 @@ class FilterBar extends ConsumerWidget {
           decoration: BoxDecoration(
             color: on ? C.accentTint : Colors.transparent,
             border: Border.all(color: on ? C.accentLine : C.lineInput),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: R.c(6),
           ),
           child: Text('$label ▾', style: T.ui(12, color: on ? C.accent : C.inkSoft)),
         ),
@@ -155,7 +155,7 @@ class TypeGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = typeMeta[type]!;
-    final radius = BorderRadius.circular(size > 32 ? 8 : 7);
+    final radius = R.c(size > 32 ? 8 : 7);
     if (imagePath != null) {
       return ClipRRect(
         borderRadius: radius,
@@ -166,7 +166,7 @@ class TypeGlyph extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: m.color, borderRadius: BorderRadius.circular(size > 32 ? 8 : 7)),
+      decoration: BoxDecoration(color: m.color, borderRadius: R.c(size > 32 ? 8 : 7)),
       child: Text(m.glyph, style: T.serif(size * .47, w: FontWeight.w600, color: C.bg)),
     );
   }
@@ -216,9 +216,9 @@ class EntryTile extends StatelessWidget {
     }
     return Material(
       color: selected ? C.selected : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: R.c(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: R.c(8),
         hoverColor: C.hover,
         onTap: onTap,
         child: Padding(padding: const EdgeInsets.all(10), child: content),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nsl_writer_tools/core/calendar.dart';
 import 'package:nsl_writer_tools/data/backup.dart';
 import 'package:nsl_writer_tools/data/database.dart';
 import 'package:nsl_writer_tools/data/repository.dart';
@@ -55,6 +56,46 @@ void main() {
     expect(repo.backlinksFor(b, lyra).map((x) => x.entry.title), contains('ออร์ริน วาเลน'));
     // The original world is untouched.
     expect((await repo.entriesOfWorld(src.id)).length, a.length);
+  });
+
+  test('v3: before / after conditions survive the JSON round trip with new ids', () async {
+    final src = await repo.createWorld('w');
+    final war = await repo.createEntry(worldId: src.id, type: EntryType.event, title: 'war');
+    final take = await repo.createEntry(worldId: src.id, type: EntryType.event, title: 'take');
+    await repo.setOrdering(take.id, [OrderInput(otherId: war.id, after: true, minGap: 2, maxGap: 9)]);
+
+    final map = await backup.exportWorld(src);
+    expect(map['version'], 3);
+    expect(map['constraints'], hasLength(1));
+    final result = await backup.importWorld(backup.encode(map));
+
+    final copy = await repo.constraintsOfWorld(result.world.id);
+    expect(copy, hasLength(1));
+    final names = {for (final e in await repo.entriesOfWorld(result.world.id)) e.id: e.title};
+    expect((names[copy.single.entryId], names[copy.single.otherId]), ('take', 'war'));
+    expect((copy.single.after, copy.single.minGap, copy.single.maxGap), (true, 2, 9));
+  });
+
+  test('a version 2 file (no constraints key) still imports', () async {
+    final src = await repo.createWorld('w');
+    await repo.createEntry(worldId: src.id, type: EntryType.event, title: 'war');
+    final map = await backup.exportWorld(src);
+    map['version'] = 2;
+    map.remove('constraints');
+    final result = await backup.importWorld(backup.encode(map));
+    expect(result.entries, 1);
+    expect(await repo.constraintsOfWorld(result.world.id), isEmpty);
+  });
+
+  test('markdown includes the timeline date of dated events only', () async {
+    final w = await repo.createWorld('w');
+    final dated = await repo.createEntry(worldId: w.id, type: EntryType.event, title: 'dated');
+    await repo.createEntry(worldId: w.id, type: EntryType.event, title: 'plain');
+    await repo.setTimeline(dated.id, start: const WorldDate(312, 3));
+    expect(await backup.entryMarkdown(dated), contains('date: '));
+    final all = await backup.worldMarkdown(w);
+    expect(RegExp('เวลา: ').allMatches(all), hasLength(1));
+    expect(await backup.entryMarkdown((await repo.entriesOfWorld(w.id)).firstWhere((e) => e.title == 'plain')), isNot(contains('date:')));
   });
 
   test('importing twice makes distinct worlds with distinct names', () async {

@@ -7,7 +7,7 @@ import 'database.dart';
 import 'repository.dart';
 
 const backupFormat = 'nsl-writer-tools';
-const backupVersion = 2;
+const backupVersion = 3;
 
 /// Thrown with a Thai, user-facing message when a backup cannot be read.
 class BackupException implements Exception {
@@ -79,6 +79,11 @@ class BackupService {
             'participants': t.participantIds,
           },
       ],
+      // Added in format version 3: "after / before another event" conditions.
+      'constraints': [
+        for (final c in await repo.constraintsOfWorld(world.id))
+          {'entry': c.entryId, 'other': c.otherId, 'after': c.after, if (c.minGap != null) 'minGap': c.minGap, if (c.maxGap != null) 'maxGap': c.maxGap},
+      ],
     };
   }
 
@@ -117,6 +122,7 @@ class BackupService {
       final entriesJson = (root['entries'] as List).cast<Map>();
       final relationsJson = ((root['relations'] ?? const []) as List).cast<Map>();
       final timelineJson = ((root['timeline'] ?? const []) as List).cast<Map>(); // absent in v1 files
+      final constraintsJson = ((root['constraints'] ?? const []) as List).cast<Map>(); // absent before v3
 
       return await _db.transaction(() async {
         final existing = (await repo.worlds()).map((w) => w.name).toSet();
@@ -183,6 +189,15 @@ class BackupService {
             participants: [for (final p in (t['participants'] as List? ?? const [])) if (idMap[p] != null) idMap[p]!],
           );
         }
+        final byEntry = <String, List<OrderInput>>{};
+        for (final c in constraintsJson) {
+          final entry = idMap[c['entry']], other = idMap[c['other']];
+          if (entry == null || other == null) continue;
+          byEntry.putIfAbsent(entry, () => []).add(OrderInput(otherId: other, after: c['after'] == true, minGap: c['minGap'] as int?, maxGap: c['maxGap'] as int?));
+        }
+        for (final e in byEntry.entries) {
+          await repo.setOrdering(e.key, e.value);
+        }
         // Re-read: `world` predates the calendar config written above.
         final fresh = await (_db.select(_db.worlds)..where((w) => w.id.equals(world.id))).getSingle();
         return ImportResult(world: fresh, entries: idMap.length, relations: relCount, skipped: skipped);
@@ -212,7 +227,7 @@ class BackupService {
 
   /// Markdown for one entry, Obsidian-friendly: YAML front matter, then the
   /// body with `[[links]]` untouched. [relations] are (label, other title, note).
-  static String entryToMarkdown(Entry e, List<(String, String, String)> relations, {bool frontMatter = true, int heading = 1}) {
+  static String entryToMarkdown(Entry e, List<(String, String, String)> relations, {bool frontMatter = true, int heading = 1, String? when}) {
     final b = StringBuffer();
     if (frontMatter) {
       b
@@ -222,7 +237,9 @@ class BackupService {
         ..writeln('aliases: ${jsonEncode(decodeList(e.aliases))}')
         ..writeln('tags: ${jsonEncode(decodeList(e.tags))}')
         ..writeln('created: ${e.created.toUtc().toIso8601String()}')
-        ..writeln('updated: ${e.updated.toUtc().toIso8601String()}')
+        ..writeln('updated: ${e.updated.toUtc().toIso8601String()}');
+      if (when != null) b.writeln('date: ${jsonEncode(when)}');
+      b
         ..writeln('---')
         ..writeln();
     }
@@ -233,6 +250,7 @@ class BackupService {
       if (aliases.isNotEmpty) meta.add('ชื่อเรียกอื่น: ${aliases.join(', ')}');
       final tags = decodeList(e.tags);
       if (tags.isNotEmpty) meta.add('แท็ก: ${tags.map((t) => '#$t').join(' ')}');
+      if (when != null) meta.add('เวลา: $when');
       b.writeln('*${meta.join(' · ')}*\n');
     }
     if (e.summary.isNotEmpty) b.writeln('> ${e.summary.replaceAll('\n', '\n> ')}\n');
@@ -282,7 +300,14 @@ class BackupService {
   Future<String> entryMarkdown(Entry e) async {
     final entries = await repo.entriesOfWorld(e.worldId);
     final rels = await repo.relationsOfWorld(e.worldId);
-    return entryToMarkdown(e, relationLines(e, rels, {for (final x in entries) x.id: x}));
+    return entryToMarkdown(e, relationLines(e, rels, {for (final x in entries) x.id: x}), when: (await _whenOf(e.worldId))[e.id]);
+  }
+
+  /// Entry id → the date text shown on the timeline ("ปีที่ 312 · เดือน 3").
+  Future<Map<String, String>> _whenOf(String worldId) async {
+    final w = await (_db.select(_db.worlds)..where((x) => x.id.equals(worldId))).getSingle();
+    final cal = CalendarConfig.parse(w.calendarConfig);
+    return {for (final t in await repo.timelineOfWorld(worldId)) t.entry.id: cal.formatSpan(t.start, t.end)};
   }
 
   /// Whole world in one Markdown document, grouped by type.
@@ -290,13 +315,14 @@ class BackupService {
     final entries = await repo.entriesOfWorld(world.id);
     final rels = await repo.relationsOfWorld(world.id);
     final byId = {for (final e in entries) e.id: e};
+    final when = await _whenOf(world.id);
     final b = StringBuffer('# ${world.name}\n\n');
     for (final t in EntryType.values) {
       final group = entries.where((e) => e.type == t).toList();
       if (group.isEmpty) continue;
       b.writeln('## ${_typeLabel(t)}\n');
       for (final e in group) {
-        b.writeln(entryToMarkdown(e, relationLines(e, rels, byId), frontMatter: false, heading: 3));
+        b.writeln(entryToMarkdown(e, relationLines(e, rels, byId), frontMatter: false, heading: 3, when: when[e.id]));
       }
     }
     return b.toString();

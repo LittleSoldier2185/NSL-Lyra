@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nsl_ui/nsl_ui.dart' as nsl;
 
 import 'data/database.dart';
 
@@ -25,6 +27,7 @@ class Palette {
     required this.accentDark,
     required this.accentTint,
     required this.accentLine,
+    required this.onAccent,
     required this.saved,
     required this.danger,
     required this.summary,
@@ -36,104 +39,85 @@ class Palette {
     required this.navIndicator,
     required this.types,
     required this.statuses,
+    required this.shadow,
+    this.tokens,
   });
 
   final Brightness brightness;
   final Color bg, bgPanel, bgBar, bgChip, hover, selected, line, lineSoft, lineInput;
   final Color ink, body, inkSoft, inkFaint;
-  final Color accent, accentDark, accentTint, accentLine, saved, danger;
+  final Color accent, accentDark, accentTint, accentLine, onAccent, saved, danger;
   final Color summary, snippet, chipText, border, dash, edge, navIndicator;
   final Map<EntryType, Color> types;
   final Map<EntryStatus, (Color bg, Color fg)> statuses;
 
-  static const light = Palette(
-    brightness: Brightness.light,
-    bg: Color(0xFFFBF8F2),
-    bgPanel: Color(0xFFF7F3EB),
-    bgBar: Color(0xFFF4EFE6),
-    bgChip: Color(0xFFECE4D6),
-    hover: Color(0xFFEAE0CE),
-    selected: Color(0xFFE2D6BF),
-    line: Color(0xFFD3C7B0),
-    lineSoft: Color(0xFFE3D9C8),
-    lineInput: Color(0xFFA89B84),
-    ink: Color(0xFF1F1B16),
-    body: Color(0xFF2A241E),
-    inkSoft: Color(0xFF52493F),
-    inkFaint: Color(0xFF6B6256),
-    accent: Color(0xFFA8432A),
-    accentDark: Color(0xFF8F3822),
-    accentTint: Color(0xFFF6E4DC),
-    accentLine: Color(0xFFD9A593),
-    saved: Color(0xFF4F6D4F),
-    danger: Color(0xFFB3261E),
-    summary: Color(0xFF3A332B),
-    snippet: Color(0xFF4F473E),
-    chipText: Color(0xFF3F382F),
-    border: Color(0xFFBBAE96),
-    dash: Color(0xFF8F8470),
-    edge: Color(0xFF8A7D66),
-    navIndicator: Color(0xFFE2D3BC),
-    types: {
-      EntryType.character: Color(0xFF9A4A2E),
-      EntryType.place: Color(0xFF3F6B4E),
-      EntryType.org: Color(0xFF4A5A8A),
-      EntryType.event: Color(0xFF8A6A2A),
-      EntryType.item: Color(0xFF6A4A7A),
-      EntryType.rule: Color(0xFF2F6A6E),
-      EntryType.species: Color(0xFF7A5A3A),
-    },
-    statuses: {
-      EntryStatus.idea: (Color(0xFFEAE3D6), Color(0xFF4F463C)),
-      EntryStatus.draft: (Color(0xFFF3E4C3), Color(0xFF6B4F12)),
-      EntryStatus.canon: (Color(0xFFD9E8D6), Color(0xFF2C5A3C)),
-    },
-  );
+  /// Drop-shadow colour of floating panels.
+  final Color shadow;
 
-  static const dark = Palette(
-    brightness: Brightness.dark,
-    bg: Color(0xFF16130F),
-    bgPanel: Color(0xFF1B1713),
-    bgBar: Color(0xFF211C16),
-    bgChip: Color(0xFF342D23),
-    hover: Color(0xFF3A3228),
-    selected: Color(0xFF483B2D),
-    line: Color(0xFF4F463A),
-    lineSoft: Color(0xFF3A3329),
-    lineInput: Color(0xFF76695A),
-    ink: Color(0xFFF0E9DC),
-    body: Color(0xFFDDD4C5),
-    inkSoft: Color(0xFFCABFAB),
-    inkFaint: Color(0xFFA89E8B),
-    accent: Color(0xFFE08A68),
-    accentDark: Color(0xFFC9714F),
-    accentTint: Color(0xFF3A241B),
-    accentLine: Color(0xFF8A5440),
-    saved: Color(0xFF9CC29C),
-    danger: Color(0xFFF2877D),
-    summary: Color(0xFFD6CDBE),
-    snippet: Color(0xFFCFC5B3),
-    chipText: Color(0xFFE0D8C8),
-    border: Color(0xFF665A4A),
-    dash: Color(0xFF9A8F7C),
-    edge: Color(0xFF9C907A),
-    navIndicator: Color(0xFF483B2D),
-    types: {
-      EntryType.character: Color(0xFFDD8A66),
-      EntryType.place: Color(0xFF7FB68F),
-      EntryType.org: Color(0xFF93A5DA),
-      EntryType.event: Color(0xFFD7B463),
-      EntryType.item: Color(0xFFB994CE),
-      EntryType.rule: Color(0xFF72B8BC),
-      EntryType.species: Color(0xFFC79D73),
-    },
-    statuses: {
-      EntryStatus.idea: (Color(0xFF2D2822), Color(0xFFB2A794)),
-      EntryStatus.draft: (Color(0xFF3A2F1B), Color(0xFFD7B463)),
-      EntryStatus.canon: (Color(0xFF22352A), Color(0xFF8FC8A0)),
-    },
-  );
+  /// The tokens this palette was built from (shape / type scale / density follow the theme through them).
+  final nsl.NslTokens? tokens;
+
+  /// Built from the shared UI core's `nsl.lyra.paper` theme (the values are the same as the old hard-coded ones —
+  /// checked by test/nsl_ui_theme_test.dart against the original theme.dart).
+  factory Palette.fromTokens(nsl.NslTokens t) {
+    final c = t.colors;
+    Color x(String k) => t.ext('lyra', k)!;
+    return Palette(
+      brightness: t.brightness,
+      tokens: t,
+      shadow: c.shadow,
+      bg: c.bg,
+      bgPanel: c.surface,
+      bgBar: c.chrome,
+      bgChip: c.surfaceSunken,
+      hover: c.hover,
+      selected: c.selected,
+      line: c.border,
+      lineSoft: c.borderSoft,
+      lineInput: c.borderStrong,
+      ink: c.text,
+      body: x('body'),
+      inkSoft: c.textMuted,
+      inkFaint: c.textFaint,
+      accent: c.accent,
+      accentDark: x('accentDark'),
+      accentTint: c.accentTint,
+      accentLine: c.accentBorder,
+      onAccent: c.onAccent,
+      saved: c.success,
+      danger: c.danger,
+      summary: x('summary'),
+      snippet: x('snippet'),
+      chipText: x('chipText'),
+      border: x('border'),
+      dash: x('dash'),
+      edge: x('edge'),
+      navIndicator: x('navIndicator'),
+      types: {
+        EntryType.character: x('typeCharacter'),
+        EntryType.place: x('typePlace'),
+        EntryType.org: x('typeOrg'),
+        EntryType.event: x('typeEvent'),
+        EntryType.item: x('typeItem'),
+        EntryType.rule: x('typeRule'),
+        EntryType.species: x('typeSpecies'),
+      },
+      statuses: {
+        EntryStatus.idea: (x('statusIdeaBg'), x('statusIdeaFg')),
+        EntryStatus.draft: (x('statusDraftBg'), x('statusDraftFg')),
+        EntryStatus.canon: (x('statusCanonBg'), x('statusCanonFg')),
+      },
+    );
+  }
+
+  static final Palette light = paletteFor(Brightness.light);
+  static final Palette dark = paletteFor(Brightness.dark);
 }
+
+/// The palette for [brightness] from [theme] (default: the built-in warm-paper theme `nsl.lyra.paper`).
+/// Throws [nsl.NslResolveException] when the theme can't be resolved — callers fall back to [Palette.light]/[Palette.dark].
+Palette paletteFor(Brightness brightness, {nsl.NslThemeSpec? theme, nsl.NslThemeLookup? lookup}) =>
+    Palette.fromTokens(nsl.resolveTokens(theme ?? nsl.kBuiltinLyraPaper, brightness, lookup: lookup ?? nsl.builtinThemeById));
 
 /// Design tokens. They read the palette in force, so a widget must read them
 /// while building (not cache them in a `const`) to follow a theme switch.
@@ -168,6 +152,18 @@ class C {
   static Color get dash => p.dash;
   static Color get edge => p.edge;
   static Color get navIndicator => p.navIndicator;
+}
+
+/// Corner radii. The app's own radii (4, 6, 8, 10, 12, 16 …) scale with the theme's `shape`
+/// (default theme = unchanged); a pill (>= 99) stays a pill.
+class R {
+  static double of(double base) {
+    if (base >= 99) return base;
+    final t = C.p.tokens;
+    return t == null ? base : t.radius(base);
+  }
+
+  static BorderRadius c(double base) => BorderRadius.circular(of(base));
 }
 
 class TypeMeta {
@@ -216,7 +212,11 @@ Map<EntryStatus, StatusMeta> get statusMeta => {
 class T {
   /// Sizes in the layouts were drawn for a denser screen; small ones are lifted so hints,
   /// counts and labels stay readable (nothing below 13).
-  static double _f(double s) => s <= 12 ? 13 : s <= 13 ? 14 : s <= 15 ? s + 1 : s;
+  static double _f(double s) {
+    final v = s <= 12 ? 13.0 : s <= 13 ? 14.0 : s <= 15 ? s + 1 : s;
+    final t = C.p.tokens;
+    return t == null ? v : t.type.fit(v);
+  }
 
   static TextStyle serif(double size, {FontWeight w = FontWeight.w400, Color? color, double? h}) =>
       GoogleFonts.notoSerifThai(fontSize: _f(size), fontWeight: w, color: color ?? C.ink, height: h);
@@ -228,21 +228,27 @@ class T {
       GoogleFonts.ibmPlexMono(fontSize: _f(size), fontWeight: w, color: color ?? C.inkFaint);
 }
 
-ThemeData buildTheme([Palette p = Palette.light]) {
+ThemeData buildTheme([Palette? palette]) {
+  final p = palette ?? Palette.light;
+  final t = p.tokens;
+  final touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(
       seedColor: p.accent,
       brightness: p.brightness,
       surface: p.bg,
-    ).copyWith(primary: p.accent, onPrimary: p.bg, onSurface: p.ink, onSurfaceVariant: p.inkSoft),
+    ).copyWith(primary: p.accent, onPrimary: p.onAccent, onSurface: p.ink, onSurfaceVariant: p.inkSoft),
     scaffoldBackgroundColor: p.bg,
+    // 'normal' = leave Flutter's per-platform default (compact on desktop) so the default look is unchanged.
+    visualDensity: t == null || t.density == nsl.NslDensity.normal ? null : t.visualDensityFor(touch: touch),
   );
+  final text = GoogleFonts.ibmPlexSansThaiTextTheme(base.textTheme).apply(bodyColor: p.ink, displayColor: p.ink);
   return base.copyWith(
-    textTheme: GoogleFonts.ibmPlexSansThaiTextTheme(base.textTheme).apply(bodyColor: p.ink, displayColor: p.ink),
+    textTheme: t == null ? text : nsl.scaledTextTheme(p.brightness, text, t.fontSizeFactor),
     dividerColor: p.line,
     canvasColor: p.bg,
-    dialogTheme: DialogThemeData(backgroundColor: p.bg, surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(backgroundColor: p.bg, surfaceTintColor: Colors.transparent, shape: t == null ? null : RoundedRectangleBorder(borderRadius: t.borderRadius(28))),
     popupMenuTheme: PopupMenuThemeData(color: p.bgPanel, surfaceTintColor: Colors.transparent),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.bg, surfaceTintColor: Colors.transparent),
     inputDecorationTheme: const InputDecorationTheme(border: InputBorder.none, isDense: true),
@@ -253,7 +259,7 @@ ThemeData buildTheme([Palette p = Palette.light]) {
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: p.accent)),
     outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(foregroundColor: p.ink, side: BorderSide(color: p.lineInput, width: 1.3))),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: p.accent, foregroundColor: p.bg)),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: p.accent, foregroundColor: p.onAccent)),
     dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
     snackBarTheme: SnackBarThemeData(backgroundColor: p.ink, contentTextStyle: TextStyle(color: p.bg)),
   );

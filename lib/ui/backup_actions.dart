@@ -8,6 +8,7 @@ import '../data/backup.dart';
 import '../data/database.dart';
 import '../providers.dart';
 import '../theme.dart';
+import 'appearance_settings.dart';
 import 'sync_actions.dart';
 
 final backupServiceProvider = Provider<BackupService>((ref) => BackupService(ref.watch(repositoryProvider)));
@@ -25,7 +26,7 @@ void _toast(ScaffoldMessengerState m, String msg) {
     ..showSnackBar(SnackBar(content: Text(msg)));
 }
 
-Future<void> _save(ScaffoldMessengerState m, String fileName, String text, String ext, String mime) async {
+Future<void> saveTextFile(ScaffoldMessengerState m, String fileName, String text, String ext, String mime) async {
   try {
     final uri = await FilePicker.saveFile(
       dialogTitle: 'บันทึกไฟล์',
@@ -47,7 +48,7 @@ Future<void> exportWorldJson(BuildContext context, WidgetRef ref) async {
   if (world == null) return;
   final svc = ref.read(backupServiceProvider);
   final text = svc.encode(await svc.exportWorld(world));
-  await _save(m, '${safeFileName(world.name)}_${_stamp()}.nsl.json', text, 'json', 'application/json');
+  await saveTextFile(m, '${safeFileName(world.name)}_${_stamp()}.nsl.json', text, 'json', 'application/json');
 }
 
 Future<void> exportWorldMarkdown(BuildContext context, WidgetRef ref) async {
@@ -55,13 +56,13 @@ Future<void> exportWorldMarkdown(BuildContext context, WidgetRef ref) async {
   final world = ref.read(activeWorldProvider);
   if (world == null) return;
   final text = await ref.read(backupServiceProvider).worldMarkdown(world);
-  await _save(m, '${safeFileName(world.name)}.md', text, 'md', 'text/markdown');
+  await saveTextFile(m, '${safeFileName(world.name)}.md', text, 'md', 'text/markdown');
 }
 
 Future<void> exportEntryMarkdown(BuildContext context, WidgetRef ref, Entry e) async {
   final m = ScaffoldMessenger.of(context);
   final text = await ref.read(backupServiceProvider).entryMarkdown(e);
-  await _save(m, '${safeFileName(e.title)}.md', text, 'md', 'text/markdown');
+  await saveTextFile(m, '${safeFileName(e.title)}.md', text, 'md', 'text/markdown');
 }
 
 /// Picks a backup file and imports it as a new world, then switches to it.
@@ -127,8 +128,12 @@ class SettingsPanel extends ConsumerWidget {
         );
 
     final mode = ref.watch(themeModeProvider);
+    final themes = ref.watch(themeControllerProvider);
     return ListView(shrinkWrap: true, children: [
-      heading('ธีม'),
+      heading(themes == null ? 'ธีม' : 'ธีมและสีเน้น'),
+      if (themes != null)
+        AppearanceSettings(controller: themes)
+      else
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: SegmentedButton<ThemeMode>(

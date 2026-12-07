@@ -2433,6 +2433,468 @@ class EventParticipantsCompanion extends UpdateCompanion<EventParticipant> {
   }
 }
 
+class $EventConstraintsTable extends EventConstraints
+    with TableInfo<$EventConstraintsTable, EventConstraint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventConstraintsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _otherIdMeta = const VerificationMeta(
+    'otherId',
+  );
+  @override
+  late final GeneratedColumn<String> otherId = GeneratedColumn<String>(
+    'other_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _afterMeta = const VerificationMeta('after');
+  @override
+  late final GeneratedColumn<bool> after = GeneratedColumn<bool>(
+    'after',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("after" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _minGapMeta = const VerificationMeta('minGap');
+  @override
+  late final GeneratedColumn<int> minGap = GeneratedColumn<int>(
+    'min_gap',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxGapMeta = const VerificationMeta('maxGap');
+  @override
+  late final GeneratedColumn<int> maxGap = GeneratedColumn<int>(
+    'max_gap',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modifiedMeta = const VerificationMeta(
+    'modified',
+  );
+  @override
+  late final GeneratedColumn<DateTime> modified = GeneratedColumn<DateTime>(
+    'modified',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: Constant(DateTime.fromMillisecondsSinceEpoch(0)),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    entryId,
+    otherId,
+    after,
+    minGap,
+    maxGap,
+    modified,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_constraints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventConstraint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('other_id')) {
+      context.handle(
+        _otherIdMeta,
+        otherId.isAcceptableOrUnknown(data['other_id']!, _otherIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_otherIdMeta);
+    }
+    if (data.containsKey('after')) {
+      context.handle(
+        _afterMeta,
+        after.isAcceptableOrUnknown(data['after']!, _afterMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_afterMeta);
+    }
+    if (data.containsKey('min_gap')) {
+      context.handle(
+        _minGapMeta,
+        minGap.isAcceptableOrUnknown(data['min_gap']!, _minGapMeta),
+      );
+    }
+    if (data.containsKey('max_gap')) {
+      context.handle(
+        _maxGapMeta,
+        maxGap.isAcceptableOrUnknown(data['max_gap']!, _maxGapMeta),
+      );
+    }
+    if (data.containsKey('modified')) {
+      context.handle(
+        _modifiedMeta,
+        modified.isAcceptableOrUnknown(data['modified']!, _modifiedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventConstraint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventConstraint(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      otherId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}other_id'],
+      )!,
+      after: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}after'],
+      )!,
+      minGap: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}min_gap'],
+      ),
+      maxGap: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_gap'],
+      ),
+      modified: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}modified'],
+      )!,
+    );
+  }
+
+  @override
+  $EventConstraintsTable createAlias(String alias) {
+    return $EventConstraintsTable(attachedDatabase, alias);
+  }
+}
+
+class EventConstraint extends DataClass implements Insertable<EventConstraint> {
+  final String id;
+  final String entryId;
+  final String otherId;
+
+  /// true = [entryId] is after [otherId]; false = before.
+  final bool after;
+  final int? minGap;
+  final int? maxGap;
+  final DateTime modified;
+  const EventConstraint({
+    required this.id,
+    required this.entryId,
+    required this.otherId,
+    required this.after,
+    this.minGap,
+    this.maxGap,
+    required this.modified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['entry_id'] = Variable<String>(entryId);
+    map['other_id'] = Variable<String>(otherId);
+    map['after'] = Variable<bool>(after);
+    if (!nullToAbsent || minGap != null) {
+      map['min_gap'] = Variable<int>(minGap);
+    }
+    if (!nullToAbsent || maxGap != null) {
+      map['max_gap'] = Variable<int>(maxGap);
+    }
+    map['modified'] = Variable<DateTime>(modified);
+    return map;
+  }
+
+  EventConstraintsCompanion toCompanion(bool nullToAbsent) {
+    return EventConstraintsCompanion(
+      id: Value(id),
+      entryId: Value(entryId),
+      otherId: Value(otherId),
+      after: Value(after),
+      minGap: minGap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minGap),
+      maxGap: maxGap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxGap),
+      modified: Value(modified),
+    );
+  }
+
+  factory EventConstraint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventConstraint(
+      id: serializer.fromJson<String>(json['id']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      otherId: serializer.fromJson<String>(json['otherId']),
+      after: serializer.fromJson<bool>(json['after']),
+      minGap: serializer.fromJson<int?>(json['minGap']),
+      maxGap: serializer.fromJson<int?>(json['maxGap']),
+      modified: serializer.fromJson<DateTime>(json['modified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'entryId': serializer.toJson<String>(entryId),
+      'otherId': serializer.toJson<String>(otherId),
+      'after': serializer.toJson<bool>(after),
+      'minGap': serializer.toJson<int?>(minGap),
+      'maxGap': serializer.toJson<int?>(maxGap),
+      'modified': serializer.toJson<DateTime>(modified),
+    };
+  }
+
+  EventConstraint copyWith({
+    String? id,
+    String? entryId,
+    String? otherId,
+    bool? after,
+    Value<int?> minGap = const Value.absent(),
+    Value<int?> maxGap = const Value.absent(),
+    DateTime? modified,
+  }) => EventConstraint(
+    id: id ?? this.id,
+    entryId: entryId ?? this.entryId,
+    otherId: otherId ?? this.otherId,
+    after: after ?? this.after,
+    minGap: minGap.present ? minGap.value : this.minGap,
+    maxGap: maxGap.present ? maxGap.value : this.maxGap,
+    modified: modified ?? this.modified,
+  );
+  EventConstraint copyWithCompanion(EventConstraintsCompanion data) {
+    return EventConstraint(
+      id: data.id.present ? data.id.value : this.id,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      otherId: data.otherId.present ? data.otherId.value : this.otherId,
+      after: data.after.present ? data.after.value : this.after,
+      minGap: data.minGap.present ? data.minGap.value : this.minGap,
+      maxGap: data.maxGap.present ? data.maxGap.value : this.maxGap,
+      modified: data.modified.present ? data.modified.value : this.modified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventConstraint(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('otherId: $otherId, ')
+          ..write('after: $after, ')
+          ..write('minGap: $minGap, ')
+          ..write('maxGap: $maxGap, ')
+          ..write('modified: $modified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, entryId, otherId, after, minGap, maxGap, modified);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventConstraint &&
+          other.id == this.id &&
+          other.entryId == this.entryId &&
+          other.otherId == this.otherId &&
+          other.after == this.after &&
+          other.minGap == this.minGap &&
+          other.maxGap == this.maxGap &&
+          other.modified == this.modified);
+}
+
+class EventConstraintsCompanion extends UpdateCompanion<EventConstraint> {
+  final Value<String> id;
+  final Value<String> entryId;
+  final Value<String> otherId;
+  final Value<bool> after;
+  final Value<int?> minGap;
+  final Value<int?> maxGap;
+  final Value<DateTime> modified;
+  final Value<int> rowid;
+  const EventConstraintsCompanion({
+    this.id = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.otherId = const Value.absent(),
+    this.after = const Value.absent(),
+    this.minGap = const Value.absent(),
+    this.maxGap = const Value.absent(),
+    this.modified = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventConstraintsCompanion.insert({
+    required String id,
+    required String entryId,
+    required String otherId,
+    required bool after,
+    this.minGap = const Value.absent(),
+    this.maxGap = const Value.absent(),
+    this.modified = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       entryId = Value(entryId),
+       otherId = Value(otherId),
+       after = Value(after);
+  static Insertable<EventConstraint> custom({
+    Expression<String>? id,
+    Expression<String>? entryId,
+    Expression<String>? otherId,
+    Expression<bool>? after,
+    Expression<int>? minGap,
+    Expression<int>? maxGap,
+    Expression<DateTime>? modified,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entryId != null) 'entry_id': entryId,
+      if (otherId != null) 'other_id': otherId,
+      if (after != null) 'after': after,
+      if (minGap != null) 'min_gap': minGap,
+      if (maxGap != null) 'max_gap': maxGap,
+      if (modified != null) 'modified': modified,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventConstraintsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? entryId,
+    Value<String>? otherId,
+    Value<bool>? after,
+    Value<int?>? minGap,
+    Value<int?>? maxGap,
+    Value<DateTime>? modified,
+    Value<int>? rowid,
+  }) {
+    return EventConstraintsCompanion(
+      id: id ?? this.id,
+      entryId: entryId ?? this.entryId,
+      otherId: otherId ?? this.otherId,
+      after: after ?? this.after,
+      minGap: minGap ?? this.minGap,
+      maxGap: maxGap ?? this.maxGap,
+      modified: modified ?? this.modified,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (otherId.present) {
+      map['other_id'] = Variable<String>(otherId.value);
+    }
+    if (after.present) {
+      map['after'] = Variable<bool>(after.value);
+    }
+    if (minGap.present) {
+      map['min_gap'] = Variable<int>(minGap.value);
+    }
+    if (maxGap.present) {
+      map['max_gap'] = Variable<int>(maxGap.value);
+    }
+    if (modified.present) {
+      map['modified'] = Variable<DateTime>(modified.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventConstraintsCompanion(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('otherId: $otherId, ')
+          ..write('after: $after, ')
+          ..write('minGap: $minGap, ')
+          ..write('maxGap: $maxGap, ')
+          ..write('modified: $modified, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TombstonesTable extends Tombstones
     with TableInfo<$TombstonesTable, Tombstone> {
   @override
@@ -2755,6 +3217,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TimelineEventsTable timelineEvents = $TimelineEventsTable(this);
   late final $EventParticipantsTable eventParticipants =
       $EventParticipantsTable(this);
+  late final $EventConstraintsTable eventConstraints = $EventConstraintsTable(
+    this,
+  );
   late final $TombstonesTable tombstones = $TombstonesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2766,6 +3231,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     relations,
     timelineEvents,
     eventParticipants,
+    eventConstraints,
     tombstones,
   ];
   @override
@@ -2811,6 +3277,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('event_participants', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('event_constraints', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('event_constraints', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -3279,6 +3759,44 @@ final class $$EntriesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$EventConstraintsTable, List<EventConstraint>>
+  _constraintsOwnedTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventConstraints,
+    aliasName: 'entries__id__event_constraints__entry_id',
+  );
+
+  $$EventConstraintsTableProcessedTableManager get constraintsOwned {
+    final manager = $$EventConstraintsTableTableManager(
+      $_db,
+      $_db.eventConstraints,
+    ).filter((f) => f.entryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_constraintsOwnedTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EventConstraintsTable, List<EventConstraint>>
+  _constraintsPointedAtTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventConstraints,
+    aliasName: 'entries__id__event_constraints__other_id',
+  );
+
+  $$EventConstraintsTableProcessedTableManager get constraintsPointedAt {
+    final manager = $$EventConstraintsTableTableManager(
+      $_db,
+      $_db.eventConstraints,
+    ).filter((f) => f.otherId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _constraintsPointedAtTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$EntriesTableFilterComposer
@@ -3496,6 +4014,56 @@ class $$EntriesTableFilterComposer
           }) => $$EventParticipantsTableFilterComposer(
             $db: $db,
             $table: $db.eventParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> constraintsOwned(
+    Expression<bool> Function($$EventConstraintsTableFilterComposer f) f,
+  ) {
+    final $$EventConstraintsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventConstraints,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventConstraintsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventConstraints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> constraintsPointedAt(
+    Expression<bool> Function($$EventConstraintsTableFilterComposer f) f,
+  ) {
+    final $$EventConstraintsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventConstraints,
+      getReferencedColumn: (t) => t.otherId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventConstraintsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventConstraints,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3801,6 +4369,56 @@ class $$EntriesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> constraintsOwned<T extends Object>(
+    Expression<T> Function($$EventConstraintsTableAnnotationComposer a) f,
+  ) {
+    final $$EventConstraintsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventConstraints,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventConstraintsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventConstraints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> constraintsPointedAt<T extends Object>(
+    Expression<T> Function($$EventConstraintsTableAnnotationComposer a) f,
+  ) {
+    final $$EventConstraintsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventConstraints,
+      getReferencedColumn: (t) => t.otherId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventConstraintsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventConstraints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$EntriesTableTableManager
@@ -3823,6 +4441,8 @@ class $$EntriesTableTableManager
             bool timelineEventsRefs,
             bool participations,
             bool participantOf,
+            bool constraintsOwned,
+            bool constraintsPointedAt,
           })
         > {
   $$EntriesTableTableManager(_$AppDatabase db, $EntriesTable table)
@@ -3920,6 +4540,8 @@ class $$EntriesTableTableManager
                 timelineEventsRefs = false,
                 participations = false,
                 participantOf = false,
+                constraintsOwned = false,
+                constraintsPointedAt = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -3929,6 +4551,8 @@ class $$EntriesTableTableManager
                     if (timelineEventsRefs) db.timelineEvents,
                     if (participations) db.eventParticipants,
                     if (participantOf) db.eventParticipants,
+                    if (constraintsOwned) db.eventConstraints,
+                    if (constraintsPointedAt) db.eventConstraints,
                   ],
                   addJoins:
                       <
@@ -4069,6 +4693,48 @@ class $$EntriesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (constraintsOwned)
+                        await $_getPrefetchedData<
+                          Entry,
+                          $EntriesTable,
+                          EventConstraint
+                        >(
+                          currentTable: table,
+                          referencedTable: $$EntriesTableReferences
+                              ._constraintsOwnedTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$EntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).constraintsOwned,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.entryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (constraintsPointedAt)
+                        await $_getPrefetchedData<
+                          Entry,
+                          $EntriesTable,
+                          EventConstraint
+                        >(
+                          currentTable: table,
+                          referencedTable: $$EntriesTableReferences
+                              ._constraintsPointedAtTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$EntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).constraintsPointedAt,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.otherId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4096,6 +4762,8 @@ typedef $$EntriesTableProcessedTableManager =
         bool timelineEventsRefs,
         bool participations,
         bool participantOf,
+        bool constraintsOwned,
+        bool constraintsPointedAt,
       })
     >;
 typedef $$RelationsTableCreateCompanionBuilder =
@@ -5289,6 +5957,458 @@ typedef $$EventParticipantsTableProcessedTableManager =
       EventParticipant,
       PrefetchHooks Function({bool eventEntryId, bool participantId})
     >;
+typedef $$EventConstraintsTableCreateCompanionBuilder =
+    EventConstraintsCompanion Function({
+      required String id,
+      required String entryId,
+      required String otherId,
+      required bool after,
+      Value<int?> minGap,
+      Value<int?> maxGap,
+      Value<DateTime> modified,
+      Value<int> rowid,
+    });
+typedef $$EventConstraintsTableUpdateCompanionBuilder =
+    EventConstraintsCompanion Function({
+      Value<String> id,
+      Value<String> entryId,
+      Value<String> otherId,
+      Value<bool> after,
+      Value<int?> minGap,
+      Value<int?> maxGap,
+      Value<DateTime> modified,
+      Value<int> rowid,
+    });
+
+final class $$EventConstraintsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $EventConstraintsTable, EventConstraint> {
+  $$EventConstraintsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $EntriesTable _entryIdTable(_$AppDatabase db) =>
+      db.entries.createAlias('event_constraints__entry_id__entries__id');
+
+  $$EntriesTableProcessedTableManager get entryId {
+    final $_column = $_itemColumn<String>('entry_id')!;
+
+    final manager = $$EntriesTableTableManager(
+      $_db,
+      $_db.entries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_entryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $EntriesTable _otherIdTable(_$AppDatabase db) =>
+      db.entries.createAlias('event_constraints__other_id__entries__id');
+
+  $$EntriesTableProcessedTableManager get otherId {
+    final $_column = $_itemColumn<String>('other_id')!;
+
+    final manager = $$EntriesTableTableManager(
+      $_db,
+      $_db.entries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_otherIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$EventConstraintsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventConstraintsTable> {
+  $$EventConstraintsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get after => $composableBuilder(
+    column: $table.after,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minGap => $composableBuilder(
+    column: $table.minGap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxGap => $composableBuilder(
+    column: $table.maxGap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get modified => $composableBuilder(
+    column: $table.modified,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$EntriesTableFilterComposer get entryId {
+    final $$EntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EntriesTableFilterComposer get otherId {
+    final $$EntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.otherId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventConstraintsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventConstraintsTable> {
+  $$EventConstraintsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get after => $composableBuilder(
+    column: $table.after,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minGap => $composableBuilder(
+    column: $table.minGap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxGap => $composableBuilder(
+    column: $table.maxGap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get modified => $composableBuilder(
+    column: $table.modified,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$EntriesTableOrderingComposer get entryId {
+    final $$EntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EntriesTableOrderingComposer get otherId {
+    final $$EntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.otherId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventConstraintsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventConstraintsTable> {
+  $$EventConstraintsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get after =>
+      $composableBuilder(column: $table.after, builder: (column) => column);
+
+  GeneratedColumn<int> get minGap =>
+      $composableBuilder(column: $table.minGap, builder: (column) => column);
+
+  GeneratedColumn<int> get maxGap =>
+      $composableBuilder(column: $table.maxGap, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get modified =>
+      $composableBuilder(column: $table.modified, builder: (column) => column);
+
+  $$EntriesTableAnnotationComposer get entryId {
+    final $$EntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EntriesTableAnnotationComposer get otherId {
+    final $$EntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.otherId,
+      referencedTable: $db.entries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.entries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventConstraintsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventConstraintsTable,
+          EventConstraint,
+          $$EventConstraintsTableFilterComposer,
+          $$EventConstraintsTableOrderingComposer,
+          $$EventConstraintsTableAnnotationComposer,
+          $$EventConstraintsTableCreateCompanionBuilder,
+          $$EventConstraintsTableUpdateCompanionBuilder,
+          (EventConstraint, $$EventConstraintsTableReferences),
+          EventConstraint,
+          PrefetchHooks Function({bool entryId, bool otherId})
+        > {
+  $$EventConstraintsTableTableManager(
+    _$AppDatabase db,
+    $EventConstraintsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventConstraintsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventConstraintsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventConstraintsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> otherId = const Value.absent(),
+                Value<bool> after = const Value.absent(),
+                Value<int?> minGap = const Value.absent(),
+                Value<int?> maxGap = const Value.absent(),
+                Value<DateTime> modified = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventConstraintsCompanion(
+                id: id,
+                entryId: entryId,
+                otherId: otherId,
+                after: after,
+                minGap: minGap,
+                maxGap: maxGap,
+                modified: modified,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String entryId,
+                required String otherId,
+                required bool after,
+                Value<int?> minGap = const Value.absent(),
+                Value<int?> maxGap = const Value.absent(),
+                Value<DateTime> modified = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventConstraintsCompanion.insert(
+                id: id,
+                entryId: entryId,
+                otherId: otherId,
+                after: after,
+                minGap: minGap,
+                maxGap: maxGap,
+                modified: modified,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventConstraintsTable, EventConstraint>(table),
+                  $$EventConstraintsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({entryId = false, otherId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (entryId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.entryId,
+                                referencedTable:
+                                    $$EventConstraintsTableReferences
+                                        ._entryIdTable(db),
+                                referencedColumn:
+                                    $$EventConstraintsTableReferences
+                                        ._entryIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (otherId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.otherId,
+                                referencedTable:
+                                    $$EventConstraintsTableReferences
+                                        ._otherIdTable(db),
+                                referencedColumn:
+                                    $$EventConstraintsTableReferences
+                                        ._otherIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$EventConstraintsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventConstraintsTable,
+      EventConstraint,
+      $$EventConstraintsTableFilterComposer,
+      $$EventConstraintsTableOrderingComposer,
+      $$EventConstraintsTableAnnotationComposer,
+      $$EventConstraintsTableCreateCompanionBuilder,
+      $$EventConstraintsTableUpdateCompanionBuilder,
+      (EventConstraint, $$EventConstraintsTableReferences),
+      EventConstraint,
+      PrefetchHooks Function({bool entryId, bool otherId})
+    >;
 typedef $$TombstonesTableCreateCompanionBuilder =
     TombstonesCompanion Function({
       required String kind,
@@ -5490,6 +6610,8 @@ class $AppDatabaseManager {
       $$TimelineEventsTableTableManager(_db, _db.timelineEvents);
   $$EventParticipantsTableTableManager get eventParticipants =>
       $$EventParticipantsTableTableManager(_db, _db.eventParticipants);
+  $$EventConstraintsTableTableManager get eventConstraints =>
+      $$EventConstraintsTableTableManager(_db, _db.eventConstraints);
   $$TombstonesTableTableManager get tombstones =>
       $$TombstonesTableTableManager(_db, _db.tombstones);
 }

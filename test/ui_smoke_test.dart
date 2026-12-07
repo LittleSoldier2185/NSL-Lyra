@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -96,15 +97,83 @@ void main() {
     await tester.pageBack();
     await settle(tester);
 
-    await tester.tap(find.text('โลก').last); // bottom bar tab
+    await tester.tap(find.text('ภาพรวม').last); // bottom bar tab
     await settle(tester);
     expect(find.text('ตามประเภท'), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
 
-    await tester.tap(find.text('ตั้งค่า'));
+    await tester.tap(find.text('ตั้งค่า').last);
     await settle(tester);
     expect(find.text('ส่งออกโลกนี้เป็น JSON'), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('phone, large text: bottom bar has the five destinations and no overflow', (tester) async {
+    await start(tester, size: phone, textScale: 1.5);
+    for (final t in ['รายการ', 'ภาพรวม', 'ไทม์ไลน์', 'กราฟ', 'ตั้งค่า']) {
+      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)), findsOneWidget, reason: t);
+    }
+    expect(tester.takeException(), isNull);
+    await stop(tester);
+  });
+
+  testWidgets('desktop: Ctrl K palette finds an entry and opens it; commands work too', (tester) async {
+    await start(tester, size: desktop);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('quick-search-field')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('quick-search-field')), 'ไลรา');
+    await settle(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('quick-search-field')), findsNothing);
+    expect(find.text('Backlinks'), findsOneWidget); // an entry is open
+
+    await tester.tap(find.byKey(const ValueKey('open-palette')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('quick-search-field')), 'ไทม์ไลน์');
+    await settle(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byType(TimelineView), findsOneWidget);
+    expect(find.text('Backlinks'), findsNothing);
+    await stop(tester);
+  });
+
+  testWidgets('desktop: editor toolbar wraps the selection in bold / italic and the reader shows it', (tester) async {
+    await start(tester, size: desktop);
+    await tester.tap(find.text('ไลรา วาเลน').first);
+    await settle(tester);
+    await tester.tap(find.text('✎ แก้ไข'));
+    await settle(tester);
+    final body = find.byWidgetPredicate((w) => w is TextField && w.minLines == 8);
+    await tester.enterText(body, 'เธอคือกัปตันเรือ');
+    await settle(tester);
+    final field = tester.widget<TextField>(body);
+    field.controller!.selection = const TextSelection(baseOffset: 6, extentOffset: 12);
+    await tester.tap(find.byKey(const ValueKey('tool-bold')));
+    await settle(tester);
+    expect(field.controller!.text, 'เธอคือ**กัปตัน**เรือ');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'เสร็จ')); // the page scrolled down while editing
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(FilledButton, 'เสร็จ'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300))); // let the database write finish
+    await settle(tester);
+    final rich = tester.widgetList<RichText>(find.byType(RichText)).where((r) => r.text.toPlainText().contains('เธอคือ'));
+    expect(rich, isNotEmpty);
+    bool hasBold(InlineSpan s) {
+      var found = false;
+      s.visitChildren((c) {
+        if (c is TextSpan && c.text == 'กัปตัน' && c.style?.fontWeight == FontWeight.w700) found = true;
+        return true;
+      });
+      return found;
+    }
+    expect(rich.any((r) => hasBold(r.text)), isTrue, reason: 'the reader should draw กัปตัน in bold');
     await stop(tester);
   });
 
@@ -121,7 +190,10 @@ void main() {
   testWidgets('desktop: three columns, dashboard, select, edit', (tester) async {
     await start(tester, size: desktop);
 
-    expect(find.text('ภาพรวม'), findsOneWidget); // the tab
+    expect(find.byKey(const ValueKey('rail-overview')), findsOneWidget); // the rail
+    expect(find.byKey(const ValueKey('rail-timeline')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rail-graph')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rail-settings')), findsOneWidget);
     expect(find.text('ตามประเภท'), findsOneWidget);
     expect(find.text('Backlinks'), findsNothing); // no entry selected yet
 
@@ -140,7 +212,7 @@ void main() {
   testWidgets('desktop: timeline groups by year, filters by participant, and the detail shows the date', (tester) async {
     await start(tester, size: desktop);
 
-    await tester.tap(find.text('เส้นเวลา').first); // the tab, not the dashboard button
+    await tester.tap(find.byKey(const ValueKey('rail-timeline')));
     await settle(tester);
     final timeline = find.byType(TimelineView);
     expect(find.descendant(of: timeline, matching: find.text('ปีที่ 401')), findsOneWidget);
@@ -163,9 +235,7 @@ void main() {
 
   testWidgets('phone, large text: dashboard → timeline page', (tester) async {
     await start(tester, size: phone, textScale: 1.5);
-    await tester.tap(find.text('โลก').last);
-    await settle(tester);
-    await tester.tap(find.text('เส้นเวลา'));
+    await tester.tap(find.text('ไทม์ไลน์').last); // bottom bar tab, straight to the timeline
     await settle(tester);
     expect(find.text('ปีที่ 212'), findsOneWidget);
     expect(find.text('พายุปีกำแพง'), findsOneWidget);

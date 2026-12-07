@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nsl_ui/nsl_ui.dart' as nsl;
 
 import 'providers.dart';
 import 'theme.dart';
@@ -91,7 +92,10 @@ void _markAllDirty(Element root) {
 }
 
 class NslApp extends ConsumerStatefulWidget {
-  const NslApp({super.key});
+  /// [themes] = the shared theme controller (null: built-in warm-paper theme only, as before).
+  const NslApp({super.key, this.themes});
+
+  final nsl.NslThemeController? themes;
 
   @override
   ConsumerState<NslApp> createState() => _NslAppState();
@@ -102,10 +106,43 @@ class _NslAppState extends ConsumerState<NslApp> {
   final _router = buildRouter();
   bool _backedUp = false;
 
+  // Palettes are cached so identity only changes when the theme really changes
+  // (the builder below compares `C.p` by identity to know when to repaint everything).
+  Palette _light = Palette.light;
+  Palette _dark = Palette.dark;
+
+  nsl.NslThemeController? _themes;
+
+  @override
+  void initState() {
+    super.initState();
+    _themes = widget.themes ?? ref.read(themeControllerProvider);
+    _themes?.addListener(_onThemes);
+    _refreshPalettes();
+  }
+
   @override
   void dispose() {
+    _themes?.removeListener(_onThemes);
     _router.dispose();
     super.dispose();
+  }
+
+  void _onThemes() => setState(_refreshPalettes);
+
+  /// Builds both palettes from the user's theme + their appearance choices (accent).
+  /// A theme that can't be resolved falls back to the built-in one, so the app always opens.
+  void _refreshPalettes() {
+    final t = _themes;
+    if (t == null) return;
+    try {
+      final spec = t.effective(nsl.kBuiltinLyraPaper);
+      _light = paletteFor(Brightness.light, theme: spec, lookup: t.lookup);
+      _dark = paletteFor(Brightness.dark, theme: spec, lookup: t.lookup);
+    } on nsl.NslResolveException {
+      _light = Palette.light;
+      _dark = Palette.dark;
+    }
   }
 
   @override
@@ -128,12 +165,13 @@ class _NslAppState extends ConsumerState<NslApp> {
     return MaterialApp.router(
       title: 'NSL Writer Tools',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Palette.light),
-      darkTheme: buildTheme(Palette.dark),
-      themeMode: ref.watch(themeModeProvider),
+      theme: buildTheme(_light),
+      darkTheme: buildTheme(_dark),
+      // With the shared controller the light/night choice lives in its appearance settings; without it, the app's own pref.
+      themeMode: _themes?.themeMode ?? ref.watch(themeModeProvider),
       themeAnimationDuration: Duration.zero,
       builder: (context, child) {
-        final next = Theme.of(context).brightness == Brightness.dark ? Palette.dark : Palette.light;
+        final next = Theme.of(context).brightness == Brightness.dark ? _dark : _light;
         if (!identical(C.p, next)) {
           // Colours are read from [C] while building, so every element (even ones
           // holding a const widget) must rebuild once for the switch to show.

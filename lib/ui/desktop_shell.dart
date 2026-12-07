@@ -7,11 +7,13 @@ import '../data/seed.dart';
 import '../providers.dart';
 import '../theme.dart';
 import 'actions.dart';
+import 'app_rail.dart';
 import 'backup_actions.dart';
 import 'entry_detail.dart';
 import 'entry_editor.dart';
 import 'entry_list.dart';
 import 'graph_view.dart';
+import 'quick_search.dart';
 import 'timeline_view.dart';
 import 'world_dashboard.dart';
 
@@ -51,6 +53,18 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     ref.read(mainViewProvider.notifier).set(view);
   }
 
+  void _palette() => showQuickSearch(
+        context,
+        onOpen: (e) => openEntry(ref, e),
+        actions: [
+          QuickAction('สร้างรายการใหม่', Icons.add, _new),
+          QuickAction('ภาพรวม', Icons.dashboard_outlined, () => _showMain(MainView.overview)),
+          QuickAction('ไทม์ไลน์', Icons.timeline, () => _showMain(MainView.timeline)),
+          QuickAction('กราฟ', Icons.hub_outlined, () => _showMain(MainView.graph)),
+          QuickAction('ตั้งค่า', Icons.settings_outlined, () => showSettingsDialog(context)),
+        ],
+      );
+
   Future<void> _new() async {
     final e = await createNewEntry(ref);
     if (e != null) ref.read(editingProvider.notifier).set(true);
@@ -71,6 +85,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _search.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): _palette,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): _new,
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _editorKey.currentState?.flush(),
         // Esc leaves edit mode, or goes back to the overview. Not while typing in a text field.
@@ -89,41 +104,35 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         autofocus: true,
         child: Scaffold(
           backgroundColor: C.bg,
-          body: Column(children: [
-            _TopBar(search: _search, controller: _searchCtl, total: total, worldName: world?.name ?? '…', onNew: _new),
-            Divider(height: 1, color: C.line),
+          body: Row(children: [
+            AppRail(
+              worldName: world?.name ?? '…',
+              onWorld: () => showWorldDialog(context, ref),
+              items: [
+                RailItem(icon: Icons.dashboard_outlined, label: 'ภาพรวม', keyName: 'rail-overview', selected: entry == null && view == MainView.overview, onTap: () => _showMain(MainView.overview)),
+                RailItem(icon: Icons.timeline, label: 'ไทม์ไลน์', keyName: 'rail-timeline', selected: entry == null && view == MainView.timeline, onTap: () => _showMain(MainView.timeline)),
+                RailItem(icon: Icons.hub_outlined, label: 'กราฟ', keyName: 'rail-graph', selected: entry == null && view == MainView.graph, onTap: () => _showMain(MainView.graph)),
+              ],
+              bottom: [
+                RailItem(icon: Icons.settings_outlined, label: 'ตั้งค่า', keyName: 'rail-settings', selected: false, onTap: () => showSettingsDialog(context)),
+              ],
+            ),
+            Container(
+              width: 340,
+              decoration: BoxDecoration(color: C.bgPanel, border: Border(right: BorderSide(color: C.line))),
+              child: Column(children: [
+                _ListHeader(search: _search, controller: _searchCtl, total: total, worldName: world?.name ?? '…', onNew: _new),
+                const TypeChips(),
+                const FilterBar(),
+                Expanded(child: EntryListView(onOpen: open)),
+              ]),
+            ),
             Expanded(
-              child: Row(children: [
-                Container(
-                  width: 300,
-                  decoration: BoxDecoration(color: C.bgPanel, border: Border(right: BorderSide(color: C.line))),
-                  child: Column(children: [
-                    Row(children: [
-                      _NavTab(
-                        icon: Icons.dashboard_outlined,
-                        label: 'ภาพรวม',
-                        selected: entry == null && view == MainView.overview,
-                        onTap: () => _showMain(MainView.overview),
-                      ),
-                      _NavTab(
-                        icon: Icons.timeline,
-                        label: 'เส้นเวลา',
-                        selected: entry == null && view == MainView.timeline,
-                        onTap: () => _showMain(MainView.timeline),
-                      ),
-                      _NavTab(
-                        icon: Icons.hub_outlined,
-                        label: 'กราฟ',
-                        selected: entry == null && view == MainView.graph,
-                        onTap: () => _showMain(MainView.graph),
-                      ),
-                    ]),
-                    Divider(height: 1, color: C.line),
-                    const TypeChips(),
-                    const FilterBar(),
-                    Expanded(child: EntryListView(onOpen: open)),
-                  ]),
-                ),
+              child: Column(children: [
+                _TopBar(entry: entry, view: view, onPalette: _palette),
+                Divider(height: 1, color: C.line),
+                Expanded(
+                  child: Row(children: [
                 Expanded(
                   child: entry == null
                       ? (total == 0
@@ -167,7 +176,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                                             onDone: () => ref.read(editingProvider.notifier).set(false),
                                           ),
                                         )
-                                      : EntryContent(entry: entry, onOpen: open),
+                                      : EntryContent(entry: entry, onOpen: open, relationsInline: false),
                                 ]),
                               ),
                             ),
@@ -175,6 +184,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                         ),
                 ),
                 if (entry != null) BacklinksPanel(entry: entry, onOpen: open),
+                  ]),
+                ),
               ]),
             ),
           ]),
@@ -184,32 +195,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   }
 }
 
-class _NavTab extends StatelessWidget {
-  const _NavTab({required this.icon, required this.label, required this.selected, required this.onTap});
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            color: selected ? C.selected : Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(children: [
-              Icon(icon, size: 18, color: C.inkSoft),
-              const SizedBox(width: 6),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(13, w: FontWeight.w500))),
-            ]),
-          ),
-        ),
-      );
-}
-
-class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.search, required this.controller, required this.total, required this.worldName, required this.onNew});
+/// Header of the list column: world switcher, "new" button and the search box.
+class _ListHeader extends ConsumerWidget {
+  const _ListHeader({required this.search, required this.controller, required this.total, required this.worldName, required this.onNew});
   final FocusNode search;
   final TextEditingController controller;
   final int total;
@@ -218,85 +206,108 @@ class _TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: InkWell(
+              key: const ValueKey('list-world'),
+              borderRadius: R.c(6),
+              onTap: () => showWorldDialog(context, ref),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('โลก · $total รายการ', style: T.ui(12, w: FontWeight.w600, color: C.inkFaint)),
+                Row(children: [
+                  Flexible(child: Text(worldName, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.serif(20, w: FontWeight.w700, h: 1.3))),
+                  const SizedBox(width: 4),
+                  Icon(Icons.expand_more, size: 18, color: C.inkFaint),
+                ]),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(onPressed: onNew, icon: const Icon(Icons.add, size: 18), label: Text('ใหม่', style: T.ui(14, w: FontWeight.w600, color: C.bg))),
+        ]),
+        const SizedBox(height: 12),
+        Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.lineInput), borderRadius: R.c(10)),
+          child: Row(children: [
+            Icon(Icons.search, size: 18, color: C.inkFaint),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                focusNode: search,
+                controller: controller,
+                onChanged: ref.read(queryProvider.notifier).set,
+                style: T.ui(14),
+                decoration: InputDecoration(hintText: 'ค้นหาชื่อ เนื้อหา หรือแท็ก', hintStyle: T.ui(14, color: C.inkFaint)),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(border: Border.all(color: C.lineInput), borderRadius: R.c(4)),
+              child: Text('Ctrl F', style: T.mono(11, w: FontWeight.w500)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Slim bar above the content: where you are, and whether the last edit is saved.
+class _TopBar extends ConsumerWidget {
+  const _TopBar({required this.entry, required this.view, required this.onPalette});
+  final Entry? entry;
+  final MainView view;
+  final VoidCallback onPalette;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(savedProvider);
+    final here = entry != null
+        ? [typeMeta[entry!.type]!.label, entry!.title]
+        : [const {MainView.overview: 'ภาพรวม', MainView.timeline: 'ไทม์ไลน์', MainView.graph: 'กราฟ'}[view]!];
     return Container(
       height: 52,
-      color: C.bgBar,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      color: C.bg,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(children: [
+        for (var i = 0; i < here.length; i++) ...[
+          if (i > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.chevron_right, size: 16, color: C.inkFaint)),
+          Flexible(
+            child: Text(here[i],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: T.ui(14, w: i == here.length - 1 ? FontWeight.w600 : FontWeight.w400, color: i == here.length - 1 ? C.ink : C.inkFaint)),
+          ),
+        ],
+        const Spacer(),
         InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => showWorldDialog(context, ref),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          key: const ValueKey('open-palette'),
+          borderRadius: R.c(10),
+          onTap: onPalette,
+          child: Container(
+            width: 280,
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.lineInput), borderRadius: R.c(10)),
             child: Row(children: [
+              Icon(Icons.search, size: 18, color: C.inkFaint),
+              const SizedBox(width: 8),
+              Expanded(child: Text('ค้นหาทั้งโลก…', style: T.ui(14, color: C.inkFaint))),
               Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(6)),
-                child: Text(worldName.isEmpty ? 'ห' : worldName.characters.first, style: T.serif(14, w: FontWeight.w700, color: C.bgBar)),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(border: Border.all(color: C.lineInput), borderRadius: R.c(4)),
+                child: Text('Ctrl K', style: T.mono(11, w: FontWeight.w500)),
               ),
-              const SizedBox(width: 10),
-              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(worldName, style: T.serif(14, w: FontWeight.w600, h: 1.2)),
-                Text('$total รายการ · สลับโลก ▾', style: T.ui(11, color: C.inkFaint, h: 1.2)),
-              ]),
             ]),
           ),
         ),
-        Expanded(
-          child: Center(
-            child: Container(
-              width: 440,
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.lineInput), borderRadius: BorderRadius.circular(8)),
-              child: Row(children: [
-                Text('⌕', style: TextStyle(fontSize: 14, color: C.inkFaint)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    focusNode: search,
-                    controller: controller,
-                    onChanged: ref.read(queryProvider.notifier).set,
-                    style: T.ui(14),
-                    decoration: InputDecoration(hintText: 'ค้นหาชื่อ เนื้อหา หรือแท็ก', hintStyle: T.ui(14, color: C.inkFaint)),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(border: Border.all(color: C.lineInput), borderRadius: BorderRadius.circular(4)),
-                  child: Text('Ctrl F', style: T.mono(11, w: FontWeight.w500)),
-                ),
-              ]),
-            ),
-          ),
-        ),
+        const SizedBox(width: 16),
         Text(saved ? '● บันทึกแล้ว' : '○ กำลังบันทึก…', style: T.ui(12, color: saved ? C.saved : C.inkFaint)),
-        IconButton(
-          tooltip: 'ตั้งค่า / สำรองข้อมูล',
-          icon: Icon(Icons.settings_outlined, size: 20, color: C.inkSoft),
-          onPressed: () => showSettingsDialog(context),
-        ),
-        Material(
-          color: C.accent,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: C.accentDark,
-            onTap: onNew,
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(children: [
-                Text('+ รายการใหม่', style: T.ui(14, w: FontWeight.w500, color: C.bg)),
-                const SizedBox(width: 8),
-                Text('Ctrl N', style: T.mono(11, color: C.bg.withValues(alpha: .75))),
-              ]),
-            ),
-          ),
-        ),
       ]),
     );
   }

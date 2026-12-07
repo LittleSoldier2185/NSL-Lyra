@@ -8,9 +8,12 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'dart:ui' show Offset;
 
 import 'core/calendar.dart';
+import 'core/event_order.dart';
 import 'data/auto_backup.dart';
 import 'data/database.dart';
 import 'data/repository.dart';
+import 'package:nsl_ui/nsl_ui.dart' as nsl;
+
 import 'data/theme_prefs.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -162,6 +165,23 @@ final timelineProvider = StreamProvider<List<TimelineItem>>((ref) {
   return ref.watch(repositoryProvider).watchTimeline(w.id);
 });
 
+final constraintsProvider = StreamProvider<List<EventConstraint>>((ref) {
+  final w = ref.watch(activeWorldProvider);
+  if (w == null) return Stream.value(const []);
+  return ref.watch(repositoryProvider).watchConstraintsOfWorld(w.id);
+});
+
+final orderConstraintsProvider = Provider<List<OrderConstraint>>((ref) => [
+      for (final c in ref.watch(constraintsProvider).value ?? const <EventConstraint>[])
+        OrderConstraint(id: c.id, entryId: c.entryId, otherId: c.otherId, after: c.after, minGap: c.minGap, maxGap: c.maxGap),
+    ]);
+
+/// Dated timeline events plus the undated ones that are ordered relative to them.
+final eventOrderProvider = Provider<OrderResult>((ref) {
+  final dated = {for (final t in ref.watch(timelineProvider).value ?? const <TimelineItem>[]) t.entry.id: t.start.year};
+  return solveOrder(dated, ref.watch(orderConstraintsProvider));
+});
+
 final calendarProvider = Provider<CalendarConfig>((ref) {
   final w = ref.watch(activeWorldProvider);
   return w == null ? const CalendarConfig() : CalendarConfig.parse(w.calendarConfig);
@@ -231,6 +251,10 @@ class _ThemeModeNotifier extends Notifier<ThemeMode> {
     ref.read(themePrefsProvider).save(mode);
   }
 }
+
+/// The shared UI-core theme controller (null = built-in theme only: safe mode or the store could not open).
+/// `main()` overrides it; when present it owns the light/dark choice too (Settings → ธีมและสีเน้น).
+final themeControllerProvider = Provider<nsl.NslThemeController?>((ref) => null);
 
 final themeModeProvider = NotifierProvider<_ThemeModeNotifier, ThemeMode>(_ThemeModeNotifier.new);
 
