@@ -336,9 +336,9 @@ void main() {
     await settle(tester);
 
     // The editor shows the stored date.
-    final timelineSwitch = find.byType(Switch);
-    await tester.ensureVisible(timelineSwitch);
-    expect(tester.widget<Switch>(timelineSwitch).value, isTrue);
+    final exactMode = find.byKey(const ValueKey('mode-exact'));
+    await tester.ensureVisible(exactMode);
+    expect(find.byKey(const ValueKey('mode-relative')), findsOneWidget);
     expect(find.text('401'), findsNWidgets(2)); // start year and end year
     expect(find.widgetWithText(InputChip, 'ไลรา วาเลน'), findsOneWidget);
 
@@ -368,9 +368,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('entry-edit')));
     await settle(tester);
 
-    final timelineSwitch = find.byType(Switch);
-    await tester.ensureVisible(timelineSwitch);
-    await tester.tap(timelineSwitch);
+    final relativeMode = find.byKey(const ValueKey('mode-relative'));
+    await tester.ensureVisible(relativeMode);
+    await tester.tap(relativeMode);
     await tester.pump(const Duration(milliseconds: 700));
 
     await tester.runAsync(() async {
@@ -379,6 +379,26 @@ void main() {
       expect(items.any((t) => t.entry.title == 'พายุปีกำแพง'), isFalse);
       expect(items, isNotEmpty); // the others are untouched
     });
+    await stop(tester);
+  });
+
+  testWidgets('editing: the time panel has three modes and estimates a relative event', (tester) async {
+    await start(tester, size: desktop);
+    await tester.tap(find.text('พายุปีกำแพง').first);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('entry-edit')));
+    await settle(tester);
+
+    // A dated event with an end: the range tab is the selected one and both ends are shown.
+    expect(find.text('สิ้นสุด'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('mode-exact')));
+    await tester.tap(find.byKey(const ValueKey('mode-exact')));
+    await settle(tester);
+    expect(find.text('สิ้นสุด'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('mode-relative')));
+    await settle(tester);
+    expect(find.text('ระบบประมาณช่วงเวลาให้'), findsNothing); // no condition yet, nothing to estimate
     await stop(tester);
   });
 

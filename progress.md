@@ -257,3 +257,9 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - Year headings removed (the design shows the date on each row). Undated placements now read "≈ …" instead of "ประมาณ …". Date column is 132 px wide on desktop, 84 px on phone; long dates wrap.
 - **Not done yet (step 3, part 2):** the three-mode time panel (exact date / year range / relative to another event, with the estimate bar) and auto-fix suggestions for conflicts; the "ยังไม่มีวันที่" page on phone; top-bar filter/new-event buttons. The editor's time section is unchanged.
 - Verified with rendered screenshots (desktop, phone); analyze clean; full tests pass apart from known flaky ones.
+
+## 2026-12-09 — Round 2, phase 1/2: three-mode time panel (redesign step 3, part 2)
+- Editor time section: the on/off switch and "has an end" checkbox are replaced by three tabs — วันที่แน่นอน (one date), ช่วงปี (start and end), เทียบเหตุการณ์อื่น (no date of its own; before/after conditions). Same stored data as before: no end → exact, end → range, timeline off → relative. Dates typed in a tab come back if you switch back.
+- In the relative tab the panel shows "ระบบประมาณช่วงเวลาให้" with the year range the current conditions give (worked out from stored data plus the unsaved form; one-shot queries, not live providers — watching the order providers from the editor made `editor_conflict_test` hang).
+- Not built from the design: the estimate bar graphic, pickers that show the other event's glyph and year, and auto-fix suggestions for conflicts (T8 stays open for those). Phone "no date yet" page and top-bar filter/new-event buttons also still open.
+- 211 tests; only the known flaky picture test failed in the last full run. Analyze clean.

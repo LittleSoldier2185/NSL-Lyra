@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/calendar.dart';
+import '../core/event_order.dart';
 import '../core/wiki_links.dart';
 import '../data/database.dart';
 import '../data/repository.dart';
@@ -162,6 +163,7 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
       _baseOrders = _orderMap([for (final o in _orders) o.input()]);
       _orderLoaded = true;
     });
+    _refreshEstimate();
   }
 
   Future<void> _loadTimeline() async {
@@ -186,6 +188,7 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
       _basePeople = {...?mine?.participantIds};
       _timelineLoaded = true;
     });
+    _refreshEstimate();
   }
 
   static _DateKey? _dateKey(WorldDate? d) => d == null ? null : (d.year, d.month, d.day);
@@ -339,7 +342,30 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     if (copy != null) _notify('มีการแก้ไขจากการซิงก์ชนกับที่คุณพิมพ์ — เก็บฉบับนั้นไว้เป็น “$copy”');
   }
 
+  /// Where the conditions in this form put the event, worked out from stored data (one-shot, no live streams).
+  Placement? _place;
+  int _placeRun = 0;
+  Future<void> _refreshEstimate() async {
+    if (_onTimeline || !_timelineLoaded || !_orderLoaded) return;
+    final run = ++_placeRun;
+    final id = widget.entry.id;
+    final items = await _repo.timelineOfWorld(widget.entry.worldId);
+    final stored = await _repo.constraintsOfWorld(widget.entry.worldId);
+    if (!mounted || run != _placeRun) return;
+    final result = solveOrder(
+      {for (final t in items) if (t.entry.id != id) t.entry.id: t.start.year},
+      [
+        for (final c in stored)
+          if (c.entryId != id) OrderConstraint(id: c.id, entryId: c.entryId, otherId: c.otherId, after: c.after, minGap: c.minGap, maxGap: c.maxGap),
+        for (final (i, o) in _orders.indexed)
+          OrderConstraint(id: 'form-$i', entryId: id, otherId: o.otherId, after: o.after, minGap: int.tryParse(o.min.text.trim()), maxGap: int.tryParse(o.max.text.trim())),
+      ],
+    );
+    setState(() => _place = result.placements[id]);
+  }
+
   void changed() {
+    _refreshEstimate();
     _dirty = true;
     _saved.set(false);
     _debounce?.cancel();
@@ -674,6 +700,15 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
   Widget _timelineSection() {
     final cal = ref.watch(calendarProvider);
     final byId = {for (final e in ref.watch(allEntriesProvider)) e.id: e};
+    final yl = cal.yearLabel.isEmpty ? '' : '${cal.yearLabel} ';
+    final place = _onTimeline ? null : _place;
+    final estimate = place == null || !place.placed
+        ? null
+        : place.lo != null && place.hi != null
+            ? (place.lo == place.hi ? '$yl${place.lo}' : '$yl${place.lo} – ${place.hi}')
+            : place.lo != null
+                ? 'หลัง $yl${place.lo}'
+                : 'ก่อน $yl${place.hi}';
 
     Widget dateRow(
       String caption,
@@ -766,42 +801,58 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'ไทม์ไลน์',
-                  style: T.ui(13, w: FontWeight.w600, color: C.inkSoft),
+          Text('ตั้งเวลาของเหตุการณ์', style: T.ui(13, w: FontWeight.w600, color: C.inkSoft)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(11)),
+            child: Row(children: [
+              for (final (key, label, selected, apply) in <(String, String, bool, void Function())>[
+                ('mode-exact', 'วันที่แน่นอน', _onTimeline && !_hasEnd, () {
+                  _onTimeline = true;
+                  _hasEnd = false;
+                }),
+                ('mode-range', 'ช่วงปี', _onTimeline && _hasEnd, () {
+                  _onTimeline = true;
+                  _hasEnd = true;
+                }),
+                ('mode-relative', 'เทียบเหตุการณ์อื่น', !_onTimeline, () => _onTimeline = false),
+              ])
+                Expanded(
+                  child: Material(
+                    key: ValueKey(key),
+                    color: selected ? C.bg : Colors.transparent,
+                    shape: RoundedRectangleBorder(borderRadius: R.c(8), side: BorderSide(color: selected ? C.line : Colors.transparent)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: !_timelineLoaded
+                          ? null
+                          : () {
+                              setState(apply);
+                              changed();
+                            },
+                      child: SizedBox(
+                        height: 36,
+                        child: Center(
+                          child: Text(label,
+                              textAlign: TextAlign.center,
+                              style: T.ui(12, w: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? C.accent : C.inkSoft)),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              Switch(
-                value: _onTimeline,
-                onChanged: _timelineLoaded
-                    ? (v) {
-                        setState(() => _onTimeline = v);
-                        changed();
-                      }
-                    : null,
-              ),
-            ],
+            ]),
           ),
           if (!_onTimeline)
-            Text('เปิดเพื่อให้รายการนี้ปรากฏบนไทม์ไลน์ของโลก', style: T.ui(12, color: C.inkFaint))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('ไม่มีวันที่ของตัวเอง — บอกแค่ว่าเกิดก่อน/หลังเหตุการณ์ใด แล้วระบบจะประมาณช่วงเวลาให้ (วันที่ที่กรอกไว้จะกลับมาถ้าสลับกลับ)',
+                  style: T.ui(12, color: C.inkFaint, h: 1.5)),
+            )
           else ...[
-            const SizedBox(height: 8),
-            dateRow('เริ่ม', _startYear, _startMonth, (v) => _startMonth = v, _startDay),
-            Row(
-              children: [
-                Checkbox(
-                  value: _hasEnd,
-                  onChanged: (v) {
-                    setState(() => _hasEnd = v ?? false);
-                    changed();
-                  },
-                ),
-                Text('มีวันสิ้นสุด (ช่วงเวลา)', style: T.ui(13)),
-              ],
-            ),
+            const SizedBox(height: 12),
+            dateRow(_hasEnd ? 'เริ่ม' : 'วันที่', _startYear, _startMonth, (v) => _startMonth = v, _startDay),
             if (_hasEnd) dateRow('สิ้นสุด', _endYear, _endMonth, (v) => _endMonth = v, _endDay),
             const SizedBox(height: 6),
             Text('ผู้เกี่ยวข้อง', style: T.ui(12, color: C.inkFaint)),
@@ -864,6 +915,14 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
               label: Text('+ ก่อน/หลังเหตุการณ์อื่น', style: T.ui(13, color: C.accent)),
               onPressed: _addOrder,
             ),
+          if (!_onTimeline && estimate != null) ...[
+            const SizedBox(height: 10),
+            Container(height: 1, color: C.lineSoft),
+            const SizedBox(height: 8),
+            Text('ระบบประมาณช่วงเวลาให้', style: T.ui(12, w: FontWeight.w600, color: C.inkFaint)),
+            const SizedBox(height: 4),
+            Text(estimate, key: const ValueKey('order-estimate'), style: T.ui(14, w: FontWeight.w600)),
+          ],
         ],
       ),
     );
