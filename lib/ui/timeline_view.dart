@@ -13,8 +13,11 @@ import 'order_conflicts.dart';
 
 /// The world timeline: dated entries grouped by year, filterable by who/what is involved.
 class TimelineView extends ConsumerWidget {
-  const TimelineView({super.key, required this.onOpen});
+  const TimelineView({super.key, required this.onOpen, this.compact = false});
   final void Function(Entry) onOpen;
+
+  /// On the phone the page's app bar already carries the title.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,7 +125,7 @@ class TimelineView extends ConsumerWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('ไทม์ไลน์', style: T.serif(32, w: FontWeight.w700))),
+        Expanded(child: compact ? const SizedBox.shrink() : Text('ไทม์ไลน์', style: T.serif(32, w: FontWeight.w700))),
         if (world != null)
           TextButton(onPressed: () => showCalendarDialog(context, ref), child: Text('ตั้งค่าปฏิทิน', style: T.ui(13, color: C.accent))),
       ]),
@@ -476,10 +479,17 @@ class MobileTimelinePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        appBar: AppBar(backgroundColor: C.bg, surfaceTintColor: Colors.transparent),
+        appBar: AppBar(
+          backgroundColor: C.bg,
+          surfaceTintColor: Colors.transparent,
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ไทม์ไลน์', style: T.ui(19, w: FontWeight.w700)),
+            Text(ref.watch(activeWorldProvider)?.name ?? '', style: T.ui(12, color: C.inkSoft)),
+          ]),
+        ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-          child: TimelineView(onOpen: onOpen),
+          child: TimelineView(onOpen: onOpen, compact: true),
         ),
       );
 }

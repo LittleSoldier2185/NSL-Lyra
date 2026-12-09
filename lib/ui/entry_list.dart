@@ -22,18 +22,21 @@ class TypeChips extends ConsumerWidget {
         borderRadius: R.c(999),
         onTap: () => ref.read(typeFilterProvider.notifier).set(t),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: mobile ? 12 : 9, vertical: mobile ? 7 : 4),
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: on ? C.ink : Colors.transparent,
-            border: Border.all(color: on ? C.ink : C.lineInput),
+            color: on ? C.accentTint : C.bgChip,
+            border: Border.all(color: on ? C.accentLine : Colors.transparent),
             borderRadius: R.c(999),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: T.ui(mobile ? 13 : 12, color: on ? C.bg : C.chipText)),
-            if (!mobile) ...[
-              const SizedBox(width: 5),
-              Text('$count', style: T.ui(12, color: (on ? C.bg : C.chipText).withValues(alpha: .6))),
+            if (t != null) ...[
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(3))),
+              const SizedBox(width: 6),
             ],
+            Text(label, style: T.ui(12, w: FontWeight.w500, color: on ? C.accent : C.chipText)),
+            const SizedBox(width: 6),
+            Text('$count', style: T.ui(12, color: C.inkSoft)),
           ]),
         ),
       );
@@ -46,7 +49,7 @@ class TypeChips extends ConsumerWidget {
 
     if (mobile) {
       return SizedBox(
-        height: 38,
+        height: 40,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),

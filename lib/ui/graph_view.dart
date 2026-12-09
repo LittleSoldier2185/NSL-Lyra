@@ -706,7 +706,10 @@ class MobileGraphPage extends ConsumerWidget {
         appBar: AppBar(
           backgroundColor: C.bg,
           surfaceTintColor: Colors.transparent,
-          title: Text('กราฟความสัมพันธ์', style: T.ui(16, w: FontWeight.w600)),
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('กราฟความสัมพันธ์', style: T.ui(19, w: FontWeight.w700)),
+            Text(ref.watch(activeWorldProvider)?.name ?? '', style: T.ui(12, color: C.inkSoft)),
+          ]),
         ),
         body: GraphView(onOpen: onOpen),
       );

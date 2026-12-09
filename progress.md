@@ -286,3 +286,10 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - World switcher is now "โลกของฉัน": each world a row with globe icon, name, item count, tick on the open one; "ปิด" and "สร้างโลกใหม่" at the bottom. The "create from a broken link" dialog shows the types as a two-column grid of glyph + name.
 - Not restyled one by one: the sync host / connect dialogs (no big code box with the 6-digit code), the relation dialog, delete / rename confirmations, calendar — they only get the theme changes. The grey footer bar of the design is not used.
 - Still open in step 4: phone screens.
+
+## 2026-12-09 — Round 2, phase 1: phone screens and type chips (redesign step 4, part 5)
+- Type chips (PC list column and phone) now match the canvas: 32 px pills, tinted when chosen, a colour square per type and the count on both layouts.
+- Phone timeline and graph pages: app bar title 19 bold with the world name under it; the timeline's own big heading is hidden there (`TimelineView(compact: true)`).
+- Checked the other phone screens against the canvas by screenshot (list, detail, dashboard, settings, editor): already close after the earlier steps. Settings stays one scrolling list with every group, as agreed.
+- Not done: the phone page for events with no date; sync dialogs' big code box; moving the PC list column away on dashboard / timeline / graph (decision pending); narrow-window right column (decision pending).
+- Redesign step 4 is done apart from the items above. Phase 1 can be closed once the two pending decisions are made.
