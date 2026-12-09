@@ -568,7 +568,7 @@ packages:
   nsl_ui:
     dependency: "direct main"
     description:
-      path: "../NSL-UI"
+      path: "../NSL-UI-Core"
       relative: true
     source: path
     version: "1.1.0"
