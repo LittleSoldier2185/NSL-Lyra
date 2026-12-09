@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database.dart';
 import '../providers.dart';
 import '../theme.dart';
+import 'entry_detail.dart' show StatusBadge;
 import 'entry_image.dart';
-import 'actions.dart';
 
 class TypeChips extends ConsumerWidget {
   const TypeChips({super.key, this.mobile = false});
@@ -181,26 +181,20 @@ class EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sub = '${typeMeta[entry.type]!.label} · ${entry.summary}';
-    final content = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TypeGlyph(entry.type, size: mobile ? 36 : 30, imagePath: entry.imagePath),
-      SizedBox(width: mobile ? 12 : 10),
+    final content = Row(children: [
+      TypeGlyph(entry.type, size: 38, imagePath: entry.imagePath),
+      const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(entry.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(mobile ? 15 : 14, w: FontWeight.w600)),
-            ),
-            if (!mobile) ...[
-              const SizedBox(width: 8),
-              Text(relativeTime(entry.updated), style: T.ui(11, color: C.inkFaint)),
-            ],
-          ]),
-          const SizedBox(height: 2),
-          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkSoft)),
+          Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(14, w: FontWeight.w600)),
+          if (entry.summary.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(entry.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkSoft)),
+          ],
         ]),
       ),
+      const SizedBox(width: 8),
+      StatusBadge(entry.status),
     ]);
 
     if (mobile) {
@@ -216,12 +210,26 @@ class EntryTile extends StatelessWidget {
     }
     return Material(
       color: selected ? C.selected : Colors.transparent,
-      borderRadius: R.c(8),
+      borderRadius: R.c(10),
       child: InkWell(
-        borderRadius: R.c(8),
+        borderRadius: R.c(10),
         hoverColor: C.hover,
         onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(10), child: content),
+        child: Stack(children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: content),
+          // The open entry also gets an accent bar, so selection doesn't rest on the tint alone.
+          if (selected)
+            Positioned(
+              left: 0,
+              top: 10,
+              bottom: 10,
+              child: Container(
+                key: const ValueKey('selected-bar'),
+                width: 3,
+                decoration: BoxDecoration(color: C.accent, borderRadius: R.c(2)),
+              ),
+            ),
+        ]),
       ),
     );
   }

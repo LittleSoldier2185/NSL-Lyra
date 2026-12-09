@@ -232,3 +232,13 @@ flutter build windows --release
 - Still open: the editor does not refresh its timeline / ordering fields while open; synced values show after reopening it.
 - 205 tests (2 new in `editor_conflict_test.dart`). Intermittent failures under the parallel full run: `image_ui_test` "add, change and remove a picture" (also seen before this change), and once each `nsl_ui_theme_test` (.nslt import) and `ui_smoke_test` (phone list → detail). All pass when those files run alone, and the last full run passed 205/205.
 - Test note: calling `repo.createEntry` inside `runAsync` after the editor is pumped hangs the test; create entries before pumping.
+
+## 2026-12-09 — Round 2, phase 1: list rows and reading header (redesign step 1)
+Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows + reading header, (2) dashboard, (3) timeline + three-mode time panel, (4) editor, settings, graph, dialogs, phone screens.
+- **List rows** (PC and phone): 38 px glyph, title, summary, status pill; the open row has an accent bar. Edit time and the type prefix are gone.
+- **Top bar** (PC): "แก้ไข" and a ⋯ menu (duplicate, export .md, delete) replace the row of buttons inside the content; "เสร็จ" sits there while editing; the saved indicator shows only while editing or saving.
+- **Reading header:** type dot, status pill, "แก้ไขล่าสุด …", aliases, tag pills, summary as a quote block, 17 px body, dashed link underline.
+- Fixed: short pages were centred vertically in the content column; the date symbol `◷` is now a calendar icon.
+- Checked with rendered screenshots (test renderer, not the real Windows app).
+- **Seen, not fixed:** at the narrowest desktop width (900 px) the fixed 320 px right column leaves the reading column about 150 px wide (predates this change). Right column (cover, date block, "ลิงก์เข้า"), type chips and filter bar are still the old design.
+- `image_ui_test` "add, change and remove a picture" fails now and then even on its own (1 of 3 runs): it waits a fixed ~0.5 s for the picture to be processed.

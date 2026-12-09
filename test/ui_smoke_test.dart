@@ -10,6 +10,7 @@ import 'package:nsl_writer_tools/data/database.dart';
 import 'package:nsl_writer_tools/data/repository.dart';
 import 'package:nsl_writer_tools/data/seed.dart';
 import 'package:nsl_writer_tools/providers.dart';
+import 'package:nsl_writer_tools/ui/entry_detail.dart' show StatusBadge;
 import 'package:nsl_writer_tools/ui/timeline_view.dart';
 
 /// Layout smoke tests: any overflow or build exception fails the test.
@@ -148,7 +149,7 @@ void main() {
     await start(tester, size: desktop);
     await tester.tap(find.text('ไลรา วาเลน').first);
     await settle(tester);
-    await tester.tap(find.text('✎ แก้ไข'));
+    await tester.tap(find.byKey(const ValueKey('entry-edit')));
     await settle(tester);
     final body = find.byWidgetPredicate((w) => w is TextField && w.minLines == 8);
     await tester.enterText(body, 'เธอคือกัปตันเรือ');
@@ -202,10 +203,46 @@ void main() {
     expect(find.text('Backlinks'), findsOneWidget);
     expect(find.text('ความสัมพันธ์'), findsOneWidget);
 
-    await tester.tap(find.text('✎ แก้ไข'));
+    await tester.tap(find.byKey(const ValueKey('entry-edit')));
     await settle(tester);
     expect(find.text('ข้อมูลเฉพาะ'), findsOneWidget);
     expect(find.text('เสร็จ'), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('desktop: list rows show the status, and the header menu duplicates and deletes', (tester) async {
+    await start(tester, size: desktop);
+    expect(find.byType(StatusBadge), findsWidgets);
+    expect(find.byKey(const ValueKey('selected-bar')), findsNothing);
+
+    await tester.tap(find.text('ไลรา วาเลน').first);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('selected-bar')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('entry-menu')));
+    await settle(tester);
+    await tester.tap(find.text('ทำสำเนา'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await settle(tester);
+    expect(find.text('ไลรา วาเลน (สำเนา)'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('entry-menu')));
+    await settle(tester);
+    await tester.tap(find.text('ลบ'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'ลบ'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await settle(tester);
+    expect(find.text('ไลรา วาเลน (สำเนา)'), findsNothing);
+    await stop(tester);
+  });
+
+  testWidgets('desktop at the narrowest width, large text: the entry header does not overflow', (tester) async {
+    await start(tester, size: const Size(wideBreakpoint, 700), textScale: 1.3);
+    await tester.tap(find.text('ไลรา วาเลน').first);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('entry-edit')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await stop(tester);
   });
 
@@ -282,7 +319,7 @@ void main() {
     await start(tester, size: desktop);
     await tester.tap(find.text('พายุปีกำแพง').first);
     await settle(tester);
-    await tester.tap(find.text('✎ แก้ไข'));
+    await tester.tap(find.byKey(const ValueKey('entry-edit')));
     await settle(tester);
 
     final timelineSwitch = find.byType(Switch);

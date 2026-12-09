@@ -129,10 +129,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             ),
             Expanded(
               child: Column(children: [
-                _TopBar(entry: entry, view: view, onPalette: _palette),
+                _TopBar(entry: entry, view: view, editing: editing, onPalette: _palette, onFlush: () => _editorKey.currentState?.flush()),
                 Divider(height: 1, color: C.line),
                 Expanded(
-                  child: Row(children: [
+                  // Stretch: otherwise a short page is centred vertically in the column.
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
                   child: entry == null
                       ? (total == 0
@@ -162,22 +163,21 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 720),
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(40, 28, 40, 60),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  _ActionRow(editing: editing, entry: entry, onFlush: () => _editorKey.currentState?.flush()),
-                                  const SizedBox(height: 12),
-                                  editing
-                                      ? KeyedSubtree(
-                                          // New state (fresh controllers) per entry.
-                                          key: ValueKey(entry.id),
-                                          child: EntryEditor(
-                                            key: _editorKey,
-                                            entry: entry,
-                                            onDone: () => ref.read(editingProvider.notifier).set(false),
-                                          ),
-                                        )
-                                      : EntryContent(entry: entry, onOpen: open, relationsInline: false),
-                                ]),
+                                padding: const EdgeInsets.fromLTRB(40, 36, 40, 60),
+                                child: editing
+                                    ? KeyedSubtree(
+                                        // New state (fresh controllers) per entry.
+                                        key: ValueKey(entry.id),
+                                        child: EntryEditor(
+                                          key: _editorKey,
+                                          entry: entry,
+                                          onDone: () => ref.read(editingProvider.notifier).set(false),
+                                        ),
+                                      )
+                                    : Align(
+                                        alignment: Alignment.topLeft,
+                                        child: EntryContent(entry: entry, onOpen: open, relationsInline: false),
+                                      ),
                               ),
                             ),
                           ),
@@ -257,12 +257,14 @@ class _ListHeader extends ConsumerWidget {
   }
 }
 
-/// Slim bar above the content: where you are, and whether the last edit is saved.
+/// Bar above the content: where you are, search, and the open entry's actions.
 class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.entry, required this.view, required this.onPalette});
+  const _TopBar({required this.entry, required this.view, required this.editing, required this.onPalette, required this.onFlush});
   final Entry? entry;
   final MainView view;
+  final bool editing;
   final VoidCallback onPalette;
+  final VoidCallback onFlush;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -271,85 +273,107 @@ class _TopBar extends ConsumerWidget {
         ? [typeMeta[entry!.type]!.label, entry!.title]
         : [const {MainView.overview: 'ภาพรวม', MainView.timeline: 'ไทม์ไลน์', MainView.graph: 'กราฟ'}[view]!];
     return Container(
-      height: 52,
+      height: 60,
       color: C.bg,
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(children: [
-        for (var i = 0; i < here.length; i++) ...[
-          if (i > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.chevron_right, size: 16, color: C.inkFaint)),
-          Flexible(
-            child: Text(here[i],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: T.ui(14, w: i == here.length - 1 ? FontWeight.w600 : FontWeight.w400, color: i == here.length - 1 ? C.ink : C.inkFaint)),
-          ),
-        ],
-        const Spacer(),
-        InkWell(
-          key: const ValueKey('open-palette'),
-          borderRadius: R.c(10),
-          onTap: onPalette,
-          child: Container(
-            width: 280,
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.lineInput), borderRadius: R.c(10)),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(children: [
+          Expanded(
             child: Row(children: [
-              Icon(Icons.search, size: 18, color: C.inkFaint),
-              const SizedBox(width: 8),
-              Expanded(child: Text('ค้นหาทั้งโลก…', style: T.ui(14, color: C.inkFaint))),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(border: Border.all(color: C.lineInput), borderRadius: R.c(4)),
-                child: Text('Ctrl K', style: T.mono(11, w: FontWeight.w500)),
-              ),
+              for (var i = 0; i < here.length; i++) ...[
+                if (i > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.chevron_right, size: 16, color: C.inkFaint)),
+                Flexible(
+                  child: Text(here[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.ui(13, w: i == here.length - 1 ? FontWeight.w600 : FontWeight.w400, color: i == here.length - 1 ? C.ink : C.inkFaint)),
+                ),
+              ],
             ]),
           ),
-        ),
-        const SizedBox(width: 16),
-        Text(saved ? '● บันทึกแล้ว' : '○ กำลังบันทึก…', style: T.ui(12, color: saved ? C.saved : C.inkFaint)),
-      ]),
+          if (editing || !saved) ...[
+            const SizedBox(width: 12),
+            Text(saved ? '● บันทึกแล้ว' : '○ กำลังบันทึก…', style: T.ui(12, color: saved ? C.saved : C.inkFaint)),
+          ],
+          const SizedBox(width: 16),
+          InkWell(
+            key: const ValueKey('open-palette'),
+            borderRadius: R.c(10),
+            onTap: onPalette,
+            child: Container(
+              // Shrinks with the window so the entry's buttons always fit.
+              width: (box.maxWidth * .36).clamp(120, 300),
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.lineInput), borderRadius: R.c(10)),
+              child: Row(children: [
+                Icon(Icons.search, size: 18, color: C.inkFaint),
+                const SizedBox(width: 8),
+                Expanded(child: Text('ค้นหาทั้งโลก…', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(13, color: C.inkFaint))),
+                if (box.maxWidth >= 620)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(border: Border.all(color: C.lineInput), borderRadius: R.c(4)),
+                    child: Text('Ctrl K', style: T.mono(11, w: FontWeight.w500)),
+                  ),
+              ]),
+            ),
+          ),
+          if (entry != null) ...[
+            const SizedBox(width: 12),
+            if (editing)
+              FilledButton(
+                onPressed: () {
+                  onFlush();
+                  ref.read(editingProvider.notifier).set(false);
+                },
+                child: Text('เสร็จ', style: T.ui(13, color: C.bg, w: FontWeight.w600)),
+              )
+            else ...[
+              OutlinedButton.icon(
+                key: const ValueKey('entry-edit'),
+                onPressed: () => ref.read(editingProvider.notifier).set(true),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text('แก้ไข', style: T.ui(13, w: FontWeight.w500)),
+              ),
+              const SizedBox(width: 4),
+              _EntryMenu(entry: entry!),
+            ],
+          ],
+        ]),
+      ),
     );
   }
 }
 
-class _ActionRow extends ConsumerWidget {
-  const _ActionRow({required this.editing, required this.entry, required this.onFlush});
-  final bool editing;
+class _EntryMenu extends ConsumerWidget {
+  const _EntryMenu({required this.entry});
   final Entry entry;
-  final VoidCallback onFlush;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.read(repositoryProvider);
-    Widget btn(String label, VoidCallback onTap, {bool primary = false, bool danger = false}) => primary
-        ? FilledButton(onPressed: onTap, child: Text(label, style: T.ui(13, color: C.bg, w: FontWeight.w600)))
-        : OutlinedButton(
-            onPressed: onTap,
-            style: danger ? OutlinedButton.styleFrom(foregroundColor: C.danger, side: BorderSide(color: C.danger, width: 1.3)) : null,
-            child: Text(label, style: T.ui(13, color: danger ? C.danger : C.ink)),
-          );
-    return Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
-      if (editing)
-        btn('เสร็จ', () {
-          onFlush();
-          ref.read(editingProvider.notifier).set(false);
-        }, primary: true)
-      else ...[
-        btn('✎ แก้ไข', () => ref.read(editingProvider.notifier).set(true)),
-        btn('ทำสำเนา', () async {
-          final copy = await repo.duplicateEntry(entry.id);
-          ref.read(selectedIdProvider.notifier).set(copy.id);
-        }),
-        btn('ส่งออก .md', () => exportEntryMarkdown(context, ref, entry)),
-        btn('ลบ', () async {
-          if (await confirmDelete(context, entry)) {
-            ref.read(selectedIdProvider.notifier).set(null);
-            await repo.deleteEntry(entry.id);
-          }
-        }, danger: true),
+    return PopupMenuButton<String>(
+      key: const ValueKey('entry-menu'),
+      tooltip: 'เมนูเพิ่มเติม',
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (v) async {
+        final repo = ref.read(repositoryProvider);
+        final selection = ref.read(selectedIdProvider.notifier);
+        if (v == 'md') {
+          await exportEntryMarkdown(context, ref, entry);
+        } else if (v == 'copy') {
+          selection.set((await repo.duplicateEntry(entry.id)).id);
+        } else if (v == 'delete' && await confirmDelete(context, entry)) {
+          selection.set(null);
+          await repo.deleteEntry(entry.id);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'copy', child: Text('ทำสำเนา', style: T.ui(13))),
+        PopupMenuItem(value: 'md', child: Text('ส่งออก .md', style: T.ui(13))),
+        PopupMenuItem(value: 'delete', child: Text('ลบ', style: T.ui(13, color: C.danger))),
       ],
-    ]);
+    );
   }
 }
 

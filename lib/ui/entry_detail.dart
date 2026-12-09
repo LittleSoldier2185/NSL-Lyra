@@ -70,7 +70,7 @@ class _LinkedParagraphState extends ConsumerState<LinkedParagraph> {
         recognizer: rec,
         mouseCursor: SystemMouseCursors.click,
         style: target != null
-            ? TextStyle(color: C.accent, decoration: TextDecoration.underline, decorationColor: C.accentLine)
+            ? TextStyle(color: C.accent, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dashed, decorationColor: C.accentLine)
             : TextStyle(color: C.inkFaint, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dashed, decorationColor: C.dash),
       ));
     }
@@ -86,8 +86,8 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = statusMeta[status]!;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: m.bg, borderRadius: R.c(4)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(color: m.bg, borderRadius: R.c(999)),
       child: Text(m.label, style: T.ui(12, w: FontWeight.w500, color: m.fg)),
     );
   }
@@ -121,19 +121,37 @@ class EntryContent extends ConsumerWidget {
     final own = timeline.where((t) => t.entry.id == entry.id).firstOrNull;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(meta.label, style: T.ui(12, w: FontWeight.w600, color: meta.color)),
+      Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: meta.color, borderRadius: R.c(3))),
+          const SizedBox(width: 6),
+          Text(meta.label, style: T.ui(12, w: FontWeight.w600, color: meta.color)),
+        ]),
         StatusBadge(entry.status),
-        if (!mobile) Text('แก้ไข ${relativeTime(entry.updated)}', style: T.ui(12, color: C.inkFaint)),
+        if (!mobile) Text(_editedAgo(entry.updated), style: T.ui(12, color: C.inkFaint)),
       ]),
       const SizedBox(height: 10),
-      Text(entry.title, style: T.serif(mobile ? 28 : 38, w: FontWeight.w700, h: mobile ? 1.3 : 1.25)),
+      Text(entry.title, style: T.serif(mobile ? 28 : 38, w: FontWeight.w700, h: mobile ? 1.3 : 1.35)),
       if (aliases.isNotEmpty && !mobile) ...[
-        const SizedBox(height: 10),
-        Text('หรือ ${aliases.join(', ')}', style: T.ui(14, color: C.inkSoft)),
+        const SizedBox(height: 6),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: 'ชื่อแฝง  ', style: T.ui(12, color: C.inkFaint)),
+          TextSpan(text: aliases.join(' · '), style: T.ui(12, color: C.inkSoft)),
+        ])),
+      ],
+      if (tags.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in tags)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(999)),
+              child: Text('#$t', style: T.ui(12, w: FontWeight.w500, color: C.inkSoft)),
+            ),
+        ]),
       ],
       if (entry.imagePath != null) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Semantics(
           label: 'รูปของ ${entry.title} — แตะเพื่อขยาย',
           button: true,
@@ -152,24 +170,18 @@ class EntryContent extends ConsumerWidget {
         ),
       ],
       if (entry.summary.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Text(entry.summary, style: T.serif(mobile ? 15 : 17, color: C.summary, h: 1.7)),
-      ],
-      if (tags.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in tags)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(4)),
-              child: Text('#$t', style: T.ui(12, color: C.inkSoft)),
-            ),
-        ]),
+        const SizedBox(height: 20),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 4, 0, 4),
+          decoration: BoxDecoration(border: Border(left: BorderSide(color: C.accentLine, width: 3))),
+          child: Text(entry.summary, style: T.serif(mobile ? 15 : 17, color: C.summary, h: 1.85)),
+        ),
       ],
       if (own != null) ...[
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('◷  ', style: TextStyle(color: C.accent)),
+          Padding(padding: const EdgeInsets.only(top: 2, right: 8), child: Icon(Icons.calendar_today_outlined, size: 16, color: C.accent)),
           Expanded(child: Text(cal.formatSpan(own.start, own.end), style: T.ui(14, w: FontWeight.w500, color: C.accent))),
         ]),
         if (own.participantIds.any(byId.containsKey)) ...[
@@ -207,7 +219,7 @@ class EntryContent extends ConsumerWidget {
         for (final p in paras)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: LinkedParagraph(text: p.trim(), onOpen: onOpen, style: T.serif(mobile ? 15 : 16, color: C.body, h: mobile ? 1.8 : 1.85)),
+            child: LinkedParagraph(text: p.trim(), onOpen: onOpen, style: T.serif(mobile ? 15 : 17, color: C.body, h: mobile ? 1.8 : 1.95)),
           ),
       if (showBody && relationsInline) ...[
         const SizedBox(height: 8),
@@ -216,6 +228,12 @@ class EntryContent extends ConsumerWidget {
       ],
     ]);
   }
+}
+
+String _editedAgo(DateTime t) {
+  final ago = relativeTime(t);
+  // "เมื่อสักครู่" and "เมื่อวาน" already read as the past.
+  return 'แก้ไขล่าสุด $ago${ago.startsWith('เมื่อ') ? '' : ' ก่อน'}';
 }
 
 /// Timeline events this entry takes part in (shown under the relations).
