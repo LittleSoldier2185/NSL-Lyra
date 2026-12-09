@@ -500,7 +500,7 @@ class BacklinksPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final n = ref.read(repositoryProvider).backlinksFor(ref.watch(allEntriesProvider), entry).length;
     return Container(
-      width: 320,
+      width: MediaQuery.sizeOf(context).width < 1100 ? 260 : 320,
       decoration: BoxDecoration(color: C.bgPanel, border: Border(left: BorderSide(color: C.line))),
       child: ListView(padding: const EdgeInsets.fromLTRB(18, 20, 18, 24), children: [
         RelationsSection(entry: entry, onOpen: onOpen),

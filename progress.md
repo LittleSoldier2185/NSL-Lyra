@@ -293,3 +293,5 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - Checked the other phone screens against the canvas by screenshot (list, detail, dashboard, settings, editor): already close after the earlier steps. Settings stays one scrolling list with every group, as agreed.
 - Not done: the phone page for events with no date; sync dialogs' big code box; moving the PC list column away on dashboard / timeline / graph (decision pending); narrow-window right column (decision pending).
 - Redesign step 4 is done apart from the items above. Phase 1 can be closed once the two pending decisions are made.
+
+- 2026-12-09: Decisions: the list column stays visible on dashboard, timeline and graph (2026-12-06 decision kept). The entry view right column is 260px below 1100px window width, 320px above (hiding it would remove relations/backlinks on narrow windows).
