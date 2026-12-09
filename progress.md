@@ -269,3 +269,9 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - The toolbar is now above the form, so it scrolls away while typing in a long body (tests scroll it into view). A sticky toolbar is not done.
 - Not done: cover-image button in the toolbar, the "[[" highlight inside the body, the two-column layout of the design, the "กำลังแก้ไข" top bar wording. Settings, graph, dialogs and phone screens still to do.
 - Full tests: 211; only the known flaky ones fail under load (theme test passed alone).
+
+## 2026-12-09 — Round 2, phase 1: settings (redesign step 4, part 2)
+- PC settings dialog rebuilt after the canvas: 1100 px wide (fits the window), a title bar, a left menu (ธีมและสีเน้น, สำรองข้อมูล, ซิงก์ระหว่างเครื่อง, ส่งออกเพื่อเผยแพร่, เกี่ยวกับ) and the chosen group on the right. Below 760 px wide the menu becomes a row of tabs on top. Phone keeps one scrolling page with every group.
+- "เกี่ยวกับ" is new but thin: current world name + item count and one sentence. No version number (would need a new package).
+- Nothing in the settings actions changed. Checked with screenshots (1440 and 900 px), not the real app.
+- Still open in step 4: graph, dialogs, phone screens.

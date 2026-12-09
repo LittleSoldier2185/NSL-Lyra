@@ -86,6 +86,9 @@ void main() {
 
   testWidgets('desktop: settings dialog has the sync section too', (tester) async {
     await openSettings(tester, size: const Size(1280, 820));
+    expect(find.text('รับซิงก์ผ่าน Wi-Fi'), findsNothing); // the sync group is behind its own menu entry
+    await tester.tap(find.byKey(const ValueKey('settings-sync')));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('รับซิงก์ผ่าน Wi-Fi'), findsOneWidget);
     expect(find.text('ซิงก์กับอีกเครื่อง'), findsOneWidget);
     await close(tester);

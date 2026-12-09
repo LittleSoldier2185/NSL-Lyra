@@ -107,9 +107,24 @@ Future<void> backupNow(BuildContext context, WidgetRef ref) async {
   _toast(m, files.isEmpty ? 'ไม่มีอะไรเปลี่ยนจากสำเนาล่าสุด\n$dir' : 'สำรองแล้ว ${files.length} โลก\n$dir');
 }
 
+/// The groups of settings. On PC the dialog shows one at a time; Android shows them all in one list.
+enum SettingsSection {
+  theme('ธีมและสีเน้น', Icons.palette_outlined),
+  backup('สำรองข้อมูล', Icons.history),
+  sync('ซิงก์ระหว่างเครื่อง', Icons.sync),
+  publish('ส่งออกเพื่อเผยแพร่', Icons.description_outlined),
+  about('เกี่ยวกับ', Icons.info_outline);
+
+  const SettingsSection(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
 /// Backup / export actions. Shown as a page on Android and a dialog on PC.
+/// With [section] set, only that group is built.
 class SettingsPanel extends ConsumerWidget {
-  const SettingsPanel({super.key});
+  const SettingsPanel({super.key, this.section});
+  final SettingsSection? section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,7 +144,9 @@ class SettingsPanel extends ConsumerWidget {
 
     final mode = ref.watch(themeModeProvider);
     final themes = ref.watch(themeControllerProvider);
+    bool show(SettingsSection x) => section == null || section == x;
     return ListView(shrinkWrap: true, children: [
+      if (show(SettingsSection.theme)) ...[
       heading(themes == null ? 'ธีม' : 'ธีมและสีเน้น'),
       if (themes != null)
         AppearanceSettings(controller: themes)
@@ -147,22 +164,35 @@ class SettingsPanel extends ConsumerWidget {
           onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
         ),
       ),
+      ],
+      if (show(SettingsSection.about)) ...[
       heading('โลกปัจจุบัน'),
       ListTile(
         title: Text(world?.name ?? '…', style: T.serif(18, w: FontWeight.w700)),
         subtitle: Text('$count รายการ', style: T.ui(12, color: C.inkSoft)),
       ),
+      if (section == SettingsSection.about)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Text('NSL Lyra — สมุดโลกนิยายสำหรับนักเขียน ข้อมูลทั้งหมดอยู่ในเครื่องของคุณ สำรองและซิงก์ได้จากเมนูด้านซ้าย', style: T.ui(13, color: C.inkSoft, h: 1.6)),
+        ),
+      ],
+      if (show(SettingsSection.backup)) ...[
       heading('สำรองข้อมูล'),
       tile(Icons.upload_file, 'ส่งออกโลกนี้เป็น JSON', 'ไฟล์สำรองครบทุกรายการ ความสัมพันธ์ และลิงก์ — ย้ายระหว่าง PC กับ Android ได้',
           world == null ? null : () => exportWorldJson(context, ref)),
       tile(Icons.download, 'นำเข้าจากไฟล์ JSON', 'สร้างเป็นโลกใหม่ ไม่ทับข้อมูลเดิม', () => importWorldJson(context, ref)),
       tile(Icons.history, 'สำรองอัตโนมัติ', 'สำเนาล่าสุด 10 ครั้งต่อโลก เก็บในโฟลเดอร์ของแอปทุกครั้งที่เปิด — กดเพื่อสำรองตอนนี้และดูตำแหน่งไฟล์',
           () => backupNow(context, ref)),
+      ],
+      if (show(SettingsSection.sync)) ...[
       heading('ซิงก์ระหว่างเครื่อง (PC ↔ Android)'),
       tile(Icons.wifi_tethering, 'รับซิงก์ผ่าน Wi-Fi', 'เครื่องนี้รอให้อีกเครื่องเชื่อมต่อ — แสดงที่อยู่และรหัส', () => showHostDialog(context)),
       tile(Icons.sync, 'ซิงก์กับอีกเครื่อง', 'ใส่ที่อยู่และรหัสจากเครื่องที่กด “รับซิงก์” — รวมข้อมูลทุกโลกสองทาง', () => showConnectDialog(context)),
       tile(Icons.drive_file_move_outline, 'ส่งออกไฟล์ซิงก์', 'ทุกโลกในไฟล์เดียว ส่งต่อด้วย Drive, OneDrive หรือ USB ก็ได้', () => exportSyncFile(context, ref)),
       tile(Icons.merge_type, 'รวมจากไฟล์ซิงก์', 'เอาไฟล์ซิงก์จากอีกเครื่องมารวม (ไม่ทับ — รวมตามที่แก้ล่าสุด)', () => mergeSyncFile(context, ref)),
+      ],
+      if (show(SettingsSection.publish)) ...[
       heading('ส่งออกเพื่ออ่านหรือเผยแพร่'),
       tile(Icons.description_outlined, 'ส่งออกทั้งโลกเป็น Markdown', 'ไฟล์เดียว จัดกลุ่มตามประเภท',
           world == null ? null : () => exportWorldMarkdown(context, ref)),
@@ -170,29 +200,94 @@ class SettingsPanel extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Text('ส่งออกรายการเดียวเป็น Markdown ได้จากเมนูในหน้ารายการนั้น', style: T.ui(12, color: C.inkFaint)),
       ),
+      ],
     ]);
   }
 }
 
 Future<void> showSettingsDialog(BuildContext context) => showDialog<void>(
       context: context,
-      builder: (_) => Dialog(
-        backgroundColor: C.bg,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 8, 0),
-              child: Row(children: [
-                Expanded(child: Text('ตั้งค่า', style: T.serif(20, w: FontWeight.w700))),
-                const CloseButton(),
+      builder: (_) => const _SettingsDialog(),
+    );
+
+/// PC: title bar, a list of groups on the left and the chosen group on the right.
+class _SettingsDialog extends StatefulWidget {
+  const _SettingsDialog();
+
+  @override
+  State<_SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends State<_SettingsDialog> {
+  SettingsSection _section = SettingsSection.theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = MediaQuery.sizeOf(context);
+    final wide = box.width >= 760;
+    final nav = [
+      for (final x in SettingsSection.values)
+        Material(
+          key: ValueKey('settings-${x.name}'),
+          color: x == _section ? C.selected : Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: R.c(10)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _section = x),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min, children: [
+                Icon(x.icon, size: 20, color: x == _section ? C.accent : C.inkSoft),
+                const SizedBox(width: 10),
+                Text(x.label, style: T.ui(14, w: x == _section ? FontWeight.w600 : FontWeight.w500, color: x == _section ? C.ink : C.inkSoft)),
               ]),
             ),
-            const Flexible(child: SettingsPanel()),
-          ]),
+          ),
         ),
+    ];
+    return Dialog(
+      backgroundColor: C.bg,
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(borderRadius: R.c(16), side: BorderSide(color: C.line)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 1100, maxHeight: box.height < 800 ? box.height - 48 : 760),
+        child: Column(children: [
+          Container(
+            height: 64,
+            padding: const EdgeInsets.only(left: 24, right: 12),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+            child: Row(children: [
+              Expanded(child: Text('ตั้งค่า', style: T.ui(20, w: FontWeight.w700))),
+              IconButton(tooltip: 'ปิด', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+            ]),
+          ),
+          Expanded(
+            child: wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Container(
+                      width: 240,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: C.bgPanel, border: Border(right: BorderSide(color: C.line))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final n in nav) ...[n, const SizedBox(height: 4)]]),
+                    ),
+                    Expanded(child: _content()),
+                  ])
+                : Column(children: [
+                    SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(8), child: Row(children: nav)),
+                    Expanded(child: _content()),
+                  ]),
+          ),
+        ]),
       ),
     );
+  }
+
+  Widget _content() => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+        child: SettingsPanel(key: ValueKey(_section), section: _section),
+      );
+}
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
