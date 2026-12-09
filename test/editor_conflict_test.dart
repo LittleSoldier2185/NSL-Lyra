@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nsl_writer_tools/core/calendar.dart';
 import 'package:nsl_writer_tools/data/database.dart';
 import 'package:nsl_writer_tools/data/repository.dart';
 import 'package:nsl_writer_tools/providers.dart';
@@ -116,11 +117,12 @@ void main() {
       }
     }
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(WidgetTester tester, {Future<void> Function()? prepare}) async {
       await tester.runAsync(() async {
         final (w, e) = await world();
         wid = w;
         id = e.id;
+        await prepare?.call();
       });
       tester.view.physicalSize = const Size(900, 1400);
       tester.view.devicePixelRatio = 1;
@@ -189,6 +191,60 @@ void main() {
       expect(find.textContaining('เก็บฉบับนั้นไว้เป็น'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'ที่ฉันพิมพ์'), findsOneWidget);
       await close(tester);
+    });
+
+    testWidgets('typing elsewhere does not undo a date or ordering that arrived from a sync', (tester) async {
+      late String other;
+      await open(tester, prepare: () async {
+        other = (await repo.createEntry(worldId: wid, type: EntryType.event, title: 'ศึกใหญ่')).id;
+      });
+      await tester.runAsync(() async {
+        later();
+        await repo.setOrdering(id, [OrderInput(otherId: other, after: true)]);
+        await repo.setTimeline(id, start: const WorldDate(120), participants: [other]);
+      });
+      await pumpUntilQuiet(tester, rounds: 3);
+
+      later();
+      await tester.enterText(find.widgetWithText(TextField, 'เดิม'), 'ที่ฉันพิมพ์');
+      await pumpUntilQuiet(tester, rounds: 8);
+      await close(tester);
+
+      final cons = (await tester.runAsync(() => repo.constraintsOfWorld(wid)))!;
+      expect(cons.map((c) => c.otherId), [other]);
+      final timeline = (await tester.runAsync(() => repo.timelineOfWorld(wid)))!;
+      expect(timeline.single.start.year, 120);
+      expect(timeline.single.participantIds, [other]);
+    });
+
+    testWidgets('changing the date and ordering keeps the participants and conditions a sync added', (tester) async {
+      late String mine, synced, person;
+      await open(tester, prepare: () async {
+        mine = (await repo.createEntry(worldId: wid, type: EntryType.event, title: 'ศึกแรก')).id;
+        synced = (await repo.createEntry(worldId: wid, type: EntryType.event, title: 'ศึกสอง')).id;
+        person = (await repo.createEntry(worldId: wid, type: EntryType.character, title: 'บีน่า')).id;
+        await repo.setOrdering(id, [OrderInput(otherId: mine, after: true)]);
+        await repo.setTimeline(id, start: const WorldDate(100));
+      });
+
+      await tester.runAsync(() async {
+        later();
+        await repo.setOrdering(id, [OrderInput(otherId: mine, after: true), OrderInput(otherId: synced, after: false)]);
+        await repo.setTimeline(id, start: const WorldDate(100), participants: [person]);
+      });
+      await pumpUntilQuiet(tester, rounds: 3);
+
+      later();
+      await tester.enterText(find.widgetWithText(TextField, '100'), '105');
+      await tester.enterText(find.widgetWithText(TextField, 'อย่างน้อย (ปี)'), '3');
+      await pumpUntilQuiet(tester, rounds: 8);
+      await close(tester);
+
+      final cons = (await tester.runAsync(() => repo.constraintsOfWorld(wid)))!;
+      expect({for (final c in cons) c.otherId: c.minGap}, {mine: 3, synced: null});
+      final timeline = (await tester.runAsync(() => repo.timelineOfWorld(wid)))!;
+      expect(timeline.single.start.year, 105);
+      expect(timeline.single.participantIds, [person]);
     });
 
     testWidgets('own autosaves never look like a conflict', (tester) async {

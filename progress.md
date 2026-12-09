@@ -225,3 +225,10 @@ flutter build windows --release
 - **ข้อสังเกตจากการอ่านโค้ด (ยังไม่ได้ทดสอบ):** ถ้าเปิดตัวแก้ไขค้างไว้ขณะซิงก์ การบันทึกครั้งถัดไปอาจเขียนทับเงื่อนไขลำดับที่ซิงก์เข้ามา
 - **แก้หลังรันจริงบน Windows:** ลากเลือกสีแล้วเกิด `PathAccessException` ที่ `ui-settings.json.tmp` → แก้ใน `../NSL-UI` (`theme_store.dart`, ดู CHANGELOG ที่นั่น) · Lyra 203 เทสต์ผ่าน · ย้าย `build/windows` เก่า (ผูกกับ `D:`) ไป `build/windows_old_D_drive`
 - 2026-12-08: พักงานไว้ตรงนี้ · commit + push แล้ว (NSL-UI push ก่อน เพราะ Lyra อ้าง `../NSL-UI`) · ถัดไป: ตัดสินใจเรื่องแผงตั้งเวลา 3 โหมด, ดูหน้าจอด้วยตา (T4/T5), ตรวจเรื่องตัวแก้ไขเปิดค้างขณะซิงก์
+
+## 2026-12-09 — Round 2, phase 2: open editor overwrote synced timeline data (fixed)
+- **Bug (confirmed by tests):** with an entry open in the editor, the next autosave wrote the editor's old copy back. Ordering conditions added by a sync were deleted (with a tombstone, so the deletion would spread); the date and participants went through the same unguarded path.
+- **Fix** (`lib/ui/entry_editor.dart`): the editor remembers the date, participants and ordering it loaded, and applies only the user's own changes on top of what is stored. If both sides change the same date or the same condition, the editor's value wins (no conflict copy for these).
+- Still open: the editor does not refresh its timeline / ordering fields while open; synced values show after reopening it.
+- 205 tests (2 new in `editor_conflict_test.dart`). Intermittent failures under the parallel full run: `image_ui_test` "add, change and remove a picture" (also seen before this change), and once each `nsl_ui_theme_test` (.nslt import) and `ui_smoke_test` (phone list → detail). All pass when those files run alone, and the last full run passed 205/205.
+- Test note: calling `repo.createEntry` inside `runAsync` after the editor is pumped hangs the test; create entries before pumping.

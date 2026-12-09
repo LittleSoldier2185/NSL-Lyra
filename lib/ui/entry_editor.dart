@@ -15,6 +15,9 @@ import '../data/image_store.dart';
 import 'actions.dart';
 import 'entry_image.dart';
 
+typedef _DateKey = (int, int?, int?);
+typedef _Date = ({_DateKey? start, _DateKey? end});
+
 class _FieldRow {
   _FieldRow(String k, String v) : key = TextEditingController(text: k), value = TextEditingController(text: v);
   final TextEditingController key;
@@ -65,6 +68,12 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
   // Ordering relative to other events ("after X by 2-5 years"). Same load-before-write rule as the date.
   bool _orderLoaded = false;
   final List<_OrderRow> _orders = [];
+
+  // The date, participants and ordering as this editor last loaded or saved them. A save applies only
+  // what differs from these, so changes a sync made in the meantime are not undone.
+  _Date _baseDate = (start: null, end: null);
+  Set<String> _basePeople = {};
+  Map<(String, bool), (int?, int?)> _baseOrders = {};
 
   late EntryType _type = widget.entry.type;
   late EntryStatus _status = widget.entry.status;
@@ -150,6 +159,7 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
       for (final c in all.where((c) => c.entryId == widget.entry.id)) {
         _orders.add(_OrderRow(c.otherId, c.after, c.minGap, c.maxGap));
       }
+      _baseOrders = _orderMap([for (final o in _orders) o.input()]);
       _orderLoaded = true;
     });
   }
@@ -172,8 +182,56 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
         }
         _participants.addAll(mine.participantIds);
       }
+      _baseDate = (start: _dateKey(mine?.start), end: _dateKey(mine?.end));
+      _basePeople = {...?mine?.participantIds};
       _timelineLoaded = true;
     });
+  }
+
+  static _DateKey? _dateKey(WorldDate? d) => d == null ? null : (d.year, d.month, d.day);
+
+  static Map<(String, bool), (int?, int?)> _orderMap(List<OrderInput> list) => {
+    for (final o in list) (o.otherId, o.after): (o.minGap, o.maxGap),
+  };
+
+  /// Saves the date and participants the user changed; whichever they left alone stays as stored.
+  Future<void> _saveTimeline(WorldDate? start, WorldDate? end, Set<String> people) async {
+    final date = (start: _dateKey(start), end: _dateKey(end));
+    final dateChanged = date != _baseDate;
+    final added = people.difference(_basePeople), removed = _basePeople.difference(people);
+    if (!dateChanged && added.isEmpty && removed.isEmpty) return;
+    final stored = (await _repo.timelineOfWorld(widget.entry.worldId))
+        .where((i) => i.entry.id == widget.entry.id)
+        .firstOrNull;
+    // Switched off here, or removed elsewhere while being edited here: this editor's values stand.
+    final merge = start != null && stored != null;
+    await _repo.setTimeline(
+      widget.entry.id,
+      start: merge && !dateChanged ? stored.start : start,
+      end: merge && !dateChanged ? stored.end : end,
+      participants: merge ? {...stored.participantIds, ...added}.difference(removed).toList() : people.toList(),
+    );
+    _baseDate = date;
+    _basePeople = people;
+  }
+
+  /// Applies the conditions the user added, edited or removed on top of the stored ones.
+  Future<void> _saveOrdering(List<OrderInput> orders) async {
+    final mine = _orderMap(orders);
+    final removed = _baseOrders.keys.where((k) => !mine.containsKey(k)).toList();
+    final changed = mine.entries.where((e) => !_baseOrders.containsKey(e.key) || _baseOrders[e.key] != e.value).toList();
+    if (removed.isEmpty && changed.isEmpty) return;
+    final next = {
+      for (final c in await _repo.constraintsOfWorld(widget.entry.worldId))
+        if (c.entryId == widget.entry.id) (c.otherId, c.after): (c.minGap, c.maxGap),
+    };
+    removed.forEach(next.remove);
+    next.addEntries(changed);
+    await _repo.setOrdering(widget.entry.id, [
+      for (final e in next.entries)
+        OrderInput(otherId: e.key.$1, after: e.key.$2, minGap: e.value.$1, maxGap: e.value.$2),
+    ]);
+    _baseOrders = mine;
   }
 
   /// Null if the year is missing/invalid (the timeline is then left untouched).
@@ -253,7 +311,7 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     // Timeline: untouched until loaded, and untouched while the year is unreadable.
     final start = _onTimeline ? _date(_startYear, _startMonth, _startDay) : null;
     final end = _onTimeline && _hasEnd ? _date(_endYear, _endMonth, _endDay) : null;
-    final people = _participants.toList();
+    final people = _participants.toSet();
     final orders = [for (final o in _orders) o.input()];
     final writeOrder = _orderLoaded;
     final writeTimeline = _timelineLoaded && (!_onTimeline || start != null);
@@ -261,8 +319,8 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     // the previous title stays until the clash is fixed.
     final clash = typed.isNotEmpty && await _repo.titleTaken(widget.entry.worldId, typed, exceptId: widget.entry.id);
     if (mounted && clash != _titleClash) setState(() => _titleClash = clash);
-    if (writeOrder) await _repo.setOrdering(widget.entry.id, orders);
-    if (writeTimeline) await _repo.setTimeline(widget.entry.id, start: start, end: end, participants: people);
+    if (writeOrder) await _saveOrdering(orders);
+    if (writeTimeline) await _saveTimeline(start, end, people);
     final result = await _repo.updateEntry(
       widget.entry.id,
       expectedModified: _baseModified,
