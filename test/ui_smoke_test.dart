@@ -157,6 +157,7 @@ void main() {
     await settle(tester);
     final field = tester.widget<TextField>(body);
     field.controller!.selection = const TextSelection(baseOffset: 6, extentOffset: 12);
+    await tester.ensureVisible(find.byKey(const ValueKey('tool-bold')));
     await tester.tap(find.byKey(const ValueKey('tool-bold')));
     await settle(tester);
     expect(field.controller!.text, 'เธอคือ**กัปตัน**เรือ');

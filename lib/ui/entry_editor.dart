@@ -457,10 +457,10 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
       borderRadius: R.c(6),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(color: C.bgBar, borderRadius: R.c(6)),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(borderRadius: R.c(8)),
         child: child,
       ),
     ),
@@ -475,60 +475,61 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('ชื่อ'),
-        TextField(
-          controller: _title,
-          autofocus: true,
-          onChanged: (_) => changed(),
-          style: T.serif(26, w: FontWeight.w700),
-          decoration: InputDecoration(
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: C.lineInput)),
-            errorText: _titleClash ? 'ชื่อนี้ซ้ำกับรายการอื่น — ยังไม่ได้บันทึกชื่อ' : null,
-          ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(color: C.bgBar, borderRadius: R.c(10), border: Border.all(color: C.lineSoft)),
+          child: Row(children: [
+            _toolButton('tool-bold', Text('B', style: T.ui(15, w: FontWeight.w800, color: C.inkSoft)), 'ตัวหนา (Ctrl B)', () => _mark('**')),
+            _toolButton('tool-italic', Text('I', style: T.serif(15, color: C.inkSoft).copyWith(fontStyle: FontStyle.italic)), 'ตัวเอียง (Ctrl I)', () => _mark('*')),
+            _toolButton('tool-link', Text('[[ลิงก์]]', style: T.mono(12, w: FontWeight.w500, color: C.inkSoft)), 'ลิงก์ไปรายการอื่น', _insertBrackets),
+            Expanded(
+              child: Padding(
+              padding: const EdgeInsets.only(left: 8, right: 8),
+              child: Text('${_body.text.runes.length} อักษร · ลิงก์ ${extractLinks(_body.text).length}', textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkSoft)),
+            )),
+          ]),
         ),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final t in EntryType.values)
-              InkWell(
-                borderRadius: R.c(999),
-                onTap: () {
-                  setState(() => _type = t);
-                  changed();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: _type == t ? typeMeta[t]!.color : Colors.transparent,
-                    border: Border.all(color: _type == t ? typeMeta[t]!.color : C.lineInput),
-                    borderRadius: R.c(999),
-                  ),
-                  child: Text(typeMeta[t]!.label, style: T.ui(13, color: _type == t ? C.bg : C.ink)),
-                ),
+        LayoutBuilder(builder: (context, box) {
+          final type = _pick<EntryType>('ประเภท', _type, EntryType.values, (t) => typeMeta[t]!.label, (t) {
+            setState(() => _type = t);
+            changed();
+          });
+          final status = _pick<EntryStatus>('สถานะ', _status, EntryStatus.values, (t) => statusMeta[t]!.label, (t) {
+            setState(() => _status = t);
+            changed();
+          });
+          final name = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _label('ชื่อ'),
+            TextField(
+              controller: _title,
+              autofocus: true,
+              onChanged: (_) => changed(),
+              style: T.ui(14),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                enabledBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.lineInput)),
+                focusedBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.accent, width: 1.5)),
+                errorText: _titleClash ? 'ชื่อนี้ซ้ำกับรายการอื่น — ยังไม่ได้บันทึกชื่อ' : null,
               ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final s in EntryStatus.values)
-              ChoiceChip(
-                label: Text(statusMeta[s]!.label, style: T.ui(13)),
-                selected: _status == s,
-                showCheckmark: false,
-                selectedColor: statusMeta[s]!.bg,
-                side: BorderSide(color: C.lineInput),
-                onSelected: (_) {
-                  setState(() => _status = s);
-                  changed();
-                },
-              ),
-          ],
-        ),
+            ),
+          ]);
+          if (box.maxWidth < 520) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              name,
+              const SizedBox(height: 12),
+              Row(children: [Expanded(child: type), const SizedBox(width: 12), Expanded(child: status)]),
+            ]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 170, child: type),
+            const SizedBox(width: 12),
+            SizedBox(width: 140, child: status),
+            const SizedBox(width: 12),
+            Expanded(child: name),
+          ]);
+        }),
         const SizedBox(height: 16),
         _label('รูปภาพ'),
         _imageSection(),
@@ -573,39 +574,6 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
         const SizedBox(height: 14),
         _label('รายละเอียด'),
         const SizedBox(height: 4),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _toolButton(
-              'tool-bold',
-              Text(
-                'B',
-                style: T.ui(15, w: FontWeight.w800, color: C.ink),
-              ),
-              'ตัวหนา (Ctrl B)',
-              () => _mark('**'),
-            ),
-            _toolButton(
-              'tool-italic',
-              Text(
-                'I',
-                style: T.serif(15, color: C.ink).copyWith(fontStyle: FontStyle.italic),
-              ),
-              'ตัวเอียง (Ctrl I)',
-              () => _mark('*'),
-            ),
-            _toolButton(
-              'tool-link',
-              Text(
-                '[[ ]]',
-                style: T.mono(13, w: FontWeight.w500, color: C.ink),
-              ),
-              'ลิงก์ไปรายการอื่น',
-              _insertBrackets,
-            ),
-          ],
-        ),
         const SizedBox(height: 4),
         CallbackShortcuts(
           bindings: {
@@ -615,7 +583,10 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
           child: TextField(
             controller: _body,
             focusNode: _bodyFocus,
-            onChanged: (_) => changed(),
+            onChanged: (_) {
+              setState(() {});
+              changed();
+            },
             minLines: 8,
             maxLines: null,
             style: T.serif(15, color: C.body, h: 1.8),
@@ -1032,9 +1003,30 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     );
   }
 
+  Widget _pick<V>(String label, V value, List<V> values, String Function(V) text, ValueChanged<V> onPick) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _label(label),
+        DropdownButtonFormField<V>(
+          initialValue: value,
+          isExpanded: true,
+          isDense: true,
+          style: T.ui(14, color: C.ink),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            enabledBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.lineInput)),
+            focusedBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.accent, width: 1.5)),
+          ),
+          items: [for (final v in values) DropdownMenuItem<V>(value: v, child: Text(text(v), style: T.ui(14)))],
+          onChanged: (v) {
+            if (v != null) onPick(v);
+          },
+        ),
+      ]);
+
   Widget _label(String s) => Padding(
-    padding: const EdgeInsets.only(bottom: 2),
-    child: Text(s, style: T.ui(11, color: C.inkFaint)),
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(s, style: T.ui(12, w: FontWeight.w600, color: C.inkSoft)),
   );
 
   Widget _input(TextEditingController c, {int maxLines = 1, String? hint}) => TextField(
@@ -1046,8 +1038,10 @@ class EntryEditorState extends ConsumerState<EntryEditor> {
     decoration: InputDecoration(
       hintText: hint,
       hintStyle: T.ui(13, color: C.inkFaint),
-      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: C.lineInput)),
-      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: C.accent)),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      enabledBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.lineInput)),
+      focusedBorder: OutlineInputBorder(borderRadius: R.c(8), borderSide: BorderSide(color: C.accent, width: 1.5)),
     ),
   );
 }

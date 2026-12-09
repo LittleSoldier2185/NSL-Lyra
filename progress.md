@@ -263,3 +263,9 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - In the relative tab the panel shows "ระบบประมาณช่วงเวลาให้" with the year range the current conditions give (worked out from stored data plus the unsaved form; one-shot queries, not live providers — watching the order providers from the editor made `editor_conflict_test` hang).
 - Not built from the design: the estimate bar graphic, pickers that show the other event's glyph and year, and auto-fix suggestions for conflicts (T8 stays open for those). Phone "no date yet" page and top-bar filter/new-event buttons also still open.
 - 211 tests; only the known flaky picture test failed in the last full run. Analyze clean.
+
+## 2026-12-09 — Round 2, phase 1: editor form (redesign step 4, part 1)
+- Editor top rebuilt after the canvas: a toolbar bar (B, I, [[ลิงก์]], live "N อักษร · ลิงก์ M"), then one row with ประเภท and สถานะ dropdowns and the ชื่อ box. On a narrow width the name goes first and the two dropdowns share the next row. Fields are boxed (radius 8, accent border on focus) with 12 px bold labels; the title is no longer big serif.
+- The toolbar is now above the form, so it scrolls away while typing in a long body (tests scroll it into view). A sticky toolbar is not done.
+- Not done: cover-image button in the toolbar, the "[[" highlight inside the body, the two-column layout of the design, the "กำลังแก้ไข" top bar wording. Settings, graph, dialogs and phone screens still to do.
+- Full tests: 211; only the known flaky ones fail under load (theme test passed alone).
