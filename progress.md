@@ -275,3 +275,8 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - "เกี่ยวกับ" is new but thin: current world name + item count and one sentence. No version number (would need a new package).
 - Nothing in the settings actions changed. Checked with screenshots (1440 and 900 px), not the real app.
 - Still open in step 4: graph, dialogs, phone screens.
+
+## 2026-12-09 — Round 2, phase 1: graph (redesign step 4, part 3)
+- Graph on a wide window (900 px and up): left panel (280 px) with relation-type chips, switches for "รวมลิงก์ [[ ]]" and "แสดงที่ไม่มีเส้น", a short focus hint and the fit / re-arrange buttons; the node card floats top-right; a type legend sits bottom-left; faint dot grid behind the canvas. Narrow windows and phones keep the old top toolbar and bottom card.
+- Not done: zoom and fit buttons are still on the canvas rather than in the top bar; the dot grid is very faint in the test renderer (not checked in the real app).
+- Still open in step 4: dialogs, phone screens.

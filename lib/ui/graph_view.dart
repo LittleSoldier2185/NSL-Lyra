@@ -220,17 +220,17 @@ class GraphViewState extends ConsumerState<GraphView> {
     _sync(entries, relations, world.id);
     final types = relationTypeCounts(relations);
 
-    return Column(children: [
-      _Toolbar(
-        types: types,
-        session: _s,
-        onChanged: () => setState(() {}),
-        onRelayout: _relayoutAll,
-        onFit: () => setState(_fit),
-      ),
-      Divider(height: 1, color: C.line),
-      Expanded(
-        child: LayoutBuilder(builder: (context, c) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final toolbar = _Toolbar(
+      types: types,
+      session: _s,
+      vertical: wide,
+      onChanged: () => setState(() {}),
+      onRelayout: _relayoutAll,
+      onFit: () => setState(_fit),
+    );
+    final present = <EntryType>{for (final n in _graph.nodes) n.type};
+    final canvas = LayoutBuilder(builder: (context, c) {
           _size = Size(c.maxWidth, c.maxHeight);
           if (!_s.fitted && _graph.nodes.isNotEmpty) _fit();
           return Stack(children: [
@@ -290,7 +290,22 @@ class GraphViewState extends ConsumerState<GraphView> {
                 _ZoomButton(icon: Icons.remove, onTap: () => setState(() => _zoomAround(_size.center(Offset.zero), 0.8))),
               ]),
             ),
-            if (_selected != null) Positioned(left: 12, right: 12, bottom: 12, child: _SelectionCard(
+            if (wide && present.isNotEmpty)
+              Positioned(
+                left: 24,
+                bottom: 20,
+                child: Wrap(spacing: 14, children: [
+                  for (final t in EntryType.values)
+                    if (present.contains(t))
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(3))),
+                        const SizedBox(width: 6),
+                        Text(typeMeta[t]!.label, style: T.ui(12, w: FontWeight.w600, color: typeMeta[t]!.color)),
+                      ]),
+                ]),
+              ),
+            if (_selected != null) Positioned(left: wide ? null : 12, right: wide ? 24 : 12, top: wide ? 24 : null, bottom: wide ? null : 12, child: _SelectionCard(
+              compact: wide,
               entry: _graph.nodes.firstWhere((n) => n.id == _selected),
               degree: _graph.degree[_selected] ?? 0,
               focused: _s.focusId == _selected,
@@ -307,9 +322,15 @@ class GraphViewState extends ConsumerState<GraphView> {
               }),
             )),
           ]);
-        }),
-      ),
-    ]);
+    });
+    if (wide) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(width: 280, child: toolbar),
+        VerticalDivider(width: 1, color: C.line),
+        Expanded(child: canvas),
+      ]);
+    }
+    return Column(children: [toolbar, Divider(height: 1, color: C.line), Expanded(child: canvas)]);
   }
 }
 
@@ -331,7 +352,8 @@ class _ZoomButton extends StatelessWidget {
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.types, required this.session, required this.onChanged, required this.onRelayout, required this.onFit});
+  const _Toolbar({required this.types, required this.session, required this.onChanged, required this.onRelayout, required this.onFit, this.vertical = false});
+  final bool vertical;
   final List<MapEntry<String, int>> types;
   final GraphSession session;
   final VoidCallback onChanged;
@@ -354,6 +376,70 @@ class _Toolbar extends StatelessWidget {
             onChanged();
           },
         );
+
+    if (vertical) {
+      Widget head(String t) => Text(t, style: T.ui(12, w: FontWeight.w600, color: C.inkSoft));
+      Widget row(String label, bool on, ValueChanged<bool> set) => InkWell(
+            onTap: () {
+              set(!on);
+              session.fitted = false;
+              onChanged();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                IgnorePointer(child: Switch(value: on, onChanged: (_) {})),
+                const SizedBox(width: 6),
+                Expanded(child: Text(label, style: T.ui(13))),
+              ]),
+            ),
+          );
+      return Container(
+        color: C.bgPanel,
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head('ประเภทความสัมพันธ์'),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in types)
+                FilterChip(
+                  label: Text('${t.key}  ${t.value}', style: T.ui(12, color: session.hiddenTypes.contains(t.key) ? C.inkSoft : C.accent)),
+                  selected: !session.hiddenTypes.contains(t.key),
+                  showCheckmark: false,
+                  selectedColor: C.accentTint,
+                  backgroundColor: C.bgChip,
+                  side: BorderSide(color: session.hiddenTypes.contains(t.key) ? Colors.transparent : C.accentLine),
+                  onSelected: (on) {
+                    on ? session.hiddenTypes.remove(t.key) : session.hiddenTypes.add(t.key);
+                    session.fitted = false;
+                    onChanged();
+                  },
+                ),
+              if (types.isEmpty) Text('—', style: T.ui(12, color: C.inkFaint)),
+            ]),
+            const SizedBox(height: 16),
+            Divider(height: 1, color: C.lineSoft),
+            const SizedBox(height: 16),
+            head('ตัวเลือก'),
+            const SizedBox(height: 6),
+            row('รวมลิงก์ [[ ]]', session.includeLinks, (v) => session.includeLinks = v),
+            row('แสดงที่ไม่มีเส้น', session.showIsolated, (v) => session.showIsolated = v),
+            const SizedBox(height: 10),
+            Divider(height: 1, color: C.lineSoft),
+            const SizedBox(height: 16),
+            head('โฟกัส'),
+            const SizedBox(height: 6),
+            Text('เลือกโหนดแล้วกด “โฟกัสเฉพาะรายการนี้” เพื่อดูเฉพาะรายการที่ห่างไม่เกิน 1–2 ชั้น', style: T.ui(12, color: C.inkSoft, h: 1.6)),
+            const SizedBox(height: 16),
+            Wrap(spacing: 8, children: [
+              OutlinedButton(onPressed: onFit, child: Text('พอดีหน้าจอ', style: T.ui(13))),
+              OutlinedButton(onPressed: onRelayout, child: Text('จัดเรียงใหม่', style: T.ui(13))),
+            ]),
+          ]),
+        ),
+      );
+    }
 
     final items = <Widget>[
       Text('ชนิด', style: T.ui(12, color: C.inkFaint)),
@@ -398,6 +484,7 @@ class _Toolbar extends StatelessWidget {
 
 class _SelectionCard extends StatelessWidget {
   const _SelectionCard({
+    this.compact = false,
     required this.entry,
     required this.degree,
     required this.focused,
@@ -407,6 +494,7 @@ class _SelectionCard extends StatelessWidget {
     required this.onFocus,
     required this.onDepth,
   });
+  final bool compact;
   final Entry entry;
   final int degree;
   final bool focused;
@@ -420,11 +508,11 @@ class _SelectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: BoxConstraints(maxWidth: compact ? 300 : 520),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: C.bg,
+            color: compact ? C.bgPanel : C.bg,
             border: Border.all(color: C.lineInput),
             borderRadius: R.c(12),
             boxShadow: [BoxShadow(color: C.p.shadow.withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 8))],
@@ -494,6 +582,12 @@ class _GraphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final dot = Paint()..color = C.lineSoft;
+    for (double x = 12; x < size.width; x += 24) {
+      for (double y = 12; y < size.height; y += 24) {
+        canvas.drawCircle(Offset(x, y), 1.2, dot);
+      }
+    }
     final neighbours = <String>{};
     if (selected != null) {
       neighbours.add(selected!);
