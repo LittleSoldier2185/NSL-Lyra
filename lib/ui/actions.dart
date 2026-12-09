@@ -76,24 +76,52 @@ void openEntry(WidgetRef ref, Entry e) {
 Future<void> showWorldDialog(BuildContext context, WidgetRef ref) async {
   final worlds = ref.read(worldsProvider).value ?? const [];
   final active = ref.read(activeWorldProvider);
+  final repo = ref.read(repositoryProvider);
+  final counts = {for (final w in worlds) w.id: (await repo.entriesOfWorld(w.id)).length};
+  if (!context.mounted) return;
   final picked = await showDialog<String>(
     context: context,
-    builder: (ctx) => SimpleDialog(
-      title: Text('สลับโลก', style: T.serif(18, w: FontWeight.w700)),
-      children: [
-        for (final w in worlds)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, w.id),
-            child: Row(children: [
-              Icon(w.id == active?.id ? Icons.check : null, size: 18, color: C.accent),
-              const SizedBox(width: 8),
-              Text(w.name, style: T.ui(15, w: w.id == active?.id ? FontWeight.w600 : FontWeight.w400)),
-            ]),
-          ),
-        const Divider(),
-        SimpleDialogOption(
+    builder: (ctx) => AlertDialog(
+      title: const Text('โลกของฉัน'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final w in worlds)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Material(
+                  color: w.id == active?.id ? C.accentTint : Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: R.c(10), side: BorderSide(color: w.id == active?.id ? C.accentLine : Colors.transparent)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.pop(ctx, w.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Row(children: [
+                        Icon(Icons.public, size: 22, color: w.id == active?.id ? C.accent : C.inkSoft),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(w.name, style: T.ui(14, w: FontWeight.w600)),
+                            Text('${counts[w.id]} รายการ', style: T.ui(12, color: C.inkSoft)),
+                          ]),
+                        ),
+                        if (w.id == active?.id) Icon(Icons.check, size: 20, color: C.accent),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด')),
+        FilledButton.icon(
           onPressed: () => Navigator.pop(ctx, '\u0000new'),
-          child: Text('+ โลกใหม่', style: T.ui(15, color: C.accent)),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('สร้างโลกใหม่'),
         ),
       ],
     ),

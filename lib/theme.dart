@@ -248,7 +248,12 @@ ThemeData buildTheme([Palette? palette]) {
     textTheme: t == null ? text : nsl.scaledTextTheme(p.brightness, text, t.fontSizeFactor),
     dividerColor: p.line,
     canvasColor: p.bg,
-    dialogTheme: DialogThemeData(backgroundColor: p.bg, surfaceTintColor: Colors.transparent, shape: t == null ? null : RoundedRectangleBorder(borderRadius: t.borderRadius(28))),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.bg,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: T.ui(19, w: FontWeight.w700, color: p.ink),
+      shape: t == null ? RoundedRectangleBorder(borderRadius: R.c(16), side: BorderSide(color: p.line)) : RoundedRectangleBorder(borderRadius: t.borderRadius(28)),
+    ),
     popupMenuTheme: PopupMenuThemeData(color: p.bgPanel, surfaceTintColor: Colors.transparent),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.bg, surfaceTintColor: Colors.transparent),
     inputDecorationTheme: const InputDecorationTheme(border: InputBorder.none, isDense: true),

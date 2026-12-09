@@ -280,3 +280,9 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - Graph on a wide window (900 px and up): left panel (280 px) with relation-type chips, switches for "รวมลิงก์ [[ ]]" and "แสดงที่ไม่มีเส้น", a short focus hint and the fit / re-arrange buttons; the node card floats top-right; a type legend sits bottom-left; faint dot grid behind the canvas. Narrow windows and phones keep the old top toolbar and bottom card.
 - Not done: zoom and fit buttons are still on the canvas rather than in the top bar; the dot grid is very faint in the test renderer (not checked in the real app).
 - Still open in step 4: dialogs, phone screens.
+
+## 2026-12-09 — Round 2, phase 1: dialogs (redesign step 4, part 4)
+- All dialogs share one look through the theme: title 19 bold, border and radius 16 when the app runs without the `nsl_ui` theme (with it, the package's own radius 28 is kept).
+- World switcher is now "โลกของฉัน": each world a row with globe icon, name, item count, tick on the open one; "ปิด" and "สร้างโลกใหม่" at the bottom. The "create from a broken link" dialog shows the types as a two-column grid of glyph + name.
+- Not restyled one by one: the sync host / connect dialogs (no big code box with the 6-digit code), the relation dialog, delete / rename confirmations, calendar — they only get the theme changes. The grey footer bar of the design is not used.
+- Still open in step 4: phone screens.

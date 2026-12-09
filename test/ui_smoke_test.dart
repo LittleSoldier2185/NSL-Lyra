@@ -186,7 +186,7 @@ void main() {
 
     await tester.tap(find.text('โลก').last);
     await settle(tester);
-    expect(find.text('สลับโลก'), findsOneWidget);
+    expect(find.text('โลกของฉัน'), findsOneWidget);
     await stop(tester);
   });
 
