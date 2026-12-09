@@ -32,6 +32,14 @@ void main() {
     expect(s.brokenLinks, {'ผี': 1});
   });
 
+  test('counts entries added in the last seven days', () async {
+    final w = await repo.createWorld('w');
+    await repo.createEntry(worldId: w.id, type: EntryType.place, title: 'ใหม่');
+    final all = await repo.entriesOfWorld(w.id);
+    expect(computeStats(all).addedThisWeek, 1);
+    expect(computeStats(all, now: DateTime.now().add(const Duration(days: 8))).addedThisWeek, 0);
+  });
+
   test('deleting a world removes its entries and relations only', () async {
     final a = await repo.createWorld('a');
     final b = await repo.createWorld('b');

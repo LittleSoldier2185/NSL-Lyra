@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/stats.dart';
 import '../data/database.dart';
+import '../data/repository.dart';
 import '../providers.dart';
 import '../theme.dart';
 import 'actions.dart';
+import 'entry_detail.dart' show StatusBadge;
 import 'entry_list.dart';
 
 final statsProvider = Provider<WorldStats>((ref) => computeStats(ref.watch(allEntriesProvider)));
 
-/// Overview of the active world plus world management (switch / new / rename / delete).
+/// Overview of the active world: headline numbers, what needs checking, recent edits,
+/// plus world management (switch / new / rename / delete).
 class WorldDashboard extends ConsumerWidget {
   const WorldDashboard({super.key, required this.onOpen, this.onNewEntry, this.onOpenTimeline, this.onOpenGraph});
   final void Function(Entry) onOpen;
@@ -22,99 +25,176 @@ class WorldDashboard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final world = ref.watch(activeWorldProvider);
     final stats = ref.watch(statsProvider);
-    final worldCount = ref.watch(worldsProvider).value?.length ?? 0;
     if (world == null) return const SizedBox.shrink();
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('โลก', style: T.ui(12, color: C.inkFaint)),
-      Text(world.name, style: T.serif(32, w: FontWeight.w700, h: 1.25)),
-      const SizedBox(height: 4),
-      Text('${stats.total} รายการ · $worldCount โลกในเครื่อง', style: T.ui(14, color: C.inkSoft)),
-      const SizedBox(height: 14),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        if (onOpenTimeline != null) _pill('ไทม์ไลน์', onOpenTimeline!, icon: Icons.timeline),
-        if (onOpenGraph != null) _pill('กราฟ', onOpenGraph!, icon: Icons.hub_outlined),
-        _pill('สลับโลก', () => showWorldDialog(context, ref)),
-        _pill('+ โลกใหม่', () => createWorldFlow(context, ref)),
-        _pill('เปลี่ยนชื่อ', () => renameWorldFlow(context, ref, world)),
-        _pill('ลบโลกนี้', () => deleteWorldFlow(context, ref, world), danger: true),
-      ]),
-      const SizedBox(height: 28),
-      if (stats.total == 0) ...[
+    final header = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: 16,
+      runSpacing: 12,
+      children: [
+        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('โลกที่เปิดอยู่', style: T.ui(12, w: FontWeight.w600, color: C.inkFaint)),
+          Text(world.name, style: T.serif(34, w: FontWeight.w700, h: 1.4)),
+        ]),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          OutlinedButton.icon(
+            onPressed: () => showWorldDialog(context, ref),
+            icon: const Icon(Icons.public, size: 18),
+            label: Text('เปลี่ยนโลก', style: T.ui(13, w: FontWeight.w500)),
+          ),
+          FilledButton.icon(
+            onPressed: () => createWorldFlow(context, ref),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text('สร้างโลกใหม่', style: T.ui(13, w: FontWeight.w500, color: C.bg)),
+          ),
+          PopupMenuButton<String>(
+            key: const ValueKey('world-menu'),
+            tooltip: 'จัดการโลกนี้',
+            icon: const Icon(Icons.more_horiz),
+            onSelected: (v) => v == 'rename' ? renameWorldFlow(context, ref, world) : deleteWorldFlow(context, ref, world),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'rename', child: Text('เปลี่ยนชื่อ', style: T.ui(13))),
+              PopupMenuItem(value: 'delete', child: Text('ลบโลกนี้', style: T.ui(13, color: C.danger))),
+            ],
+          ),
+        ]),
+      ],
+    );
+
+    if (stats.total == 0) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        header,
+        const SizedBox(height: 28),
         Text('โลกนี้ยังว่างอยู่', style: T.serif(18, w: FontWeight.w600)),
         const SizedBox(height: 10),
-        if (onNewEntry != null) FilledButton(onPressed: onNewEntry, child: const Text('+ สร้างรายการแรก')),
-      ] else ...[
-        _section('ตามประเภท'),
-        _TypeBars(stats: stats),
-        const SizedBox(height: 22),
-        _section('ตามสถานะ'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final s in EntryStatus.values)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: statusMeta[s]!.bg, borderRadius: R.c(8)),
-              child: Text('${statusMeta[s]!.label}  ${stats.byStatus[s]}', style: T.ui(14, w: FontWeight.w500, color: statusMeta[s]!.fg)),
-            ),
-        ]),
-        const SizedBox(height: 22),
-        _section('แก้ไขล่าสุด'),
-        for (final e in stats.recent) _row(e, relativeTime(e.updated), () => onOpen(e)),
-        if (stats.brokenLinks.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          _section('ลิงก์ที่ยังไม่มีรายการ (${stats.brokenLinks.length})'),
-          for (final b in (stats.brokenLinks.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(8))
-            InkWell(
-              onTap: () async {
-                final e = await createFromBrokenLink(context, ref, b.key);
-                if (e != null) onOpen(e);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(children: [
-                  Expanded(child: Text('[[${b.key}]]', style: T.mono(13, color: C.inkSoft))),
-                  Text('ใช้ใน ${b.value} รายการ', style: T.ui(12, color: C.inkFaint)),
-                  const SizedBox(width: 10),
-                  Text('สร้าง', style: T.ui(12, color: C.accent)),
-                ]),
-              ),
-            ),
+        if (onNewEntry != null)
+          Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: onNewEntry, child: const Text('+ สร้างรายการแรก'))),
+      ]);
+    }
+
+    final relations = ref.watch(worldRelationsProvider).value?.length ?? 0;
+    final timeline = ref.watch(timelineProvider).value ?? const <TimelineItem>[];
+    final yearLabel = ref.watch(calendarProvider).yearLabel;
+
+    var span = 'ยังไม่มีเหตุการณ์ที่ระบุปี';
+    if (timeline.isNotEmpty) {
+      final years = [for (final t in timeline) ...[t.start.year, t.end?.year ?? t.start.year]]..sort();
+      final range = years.first == years.last ? '${years.first}' : '${years.first}–${years.last}';
+      span = 'ครอบคลุม${yearLabel.isEmpty ? 'ปี' : yearLabel} $range';
+    }
+
+    final toCheck = stats.orphans.length + stats.brokenLinks.length;
+    final total = _StatCard(
+      id: 'total',
+      value: stats.total,
+      label: 'รายการทั้งหมด',
+      note: 'เพิ่ม ${stats.addedThisWeek} รายการใน 7 วัน',
+    );
+    final related = _StatCard(id: 'relations', value: relations, label: 'ความสัมพันธ์', note: 'ไม่รวมลิงก์ [[ ]]', onTap: onOpenGraph);
+    final events = _StatCard(id: 'events', value: timeline.length, label: 'เหตุการณ์ในไทม์ไลน์', note: span, onTap: onOpenTimeline);
+    final check = _StatCard(
+      id: 'check',
+      value: toCheck,
+      label: 'ต้องตรวจสอบ',
+      note: 'กำพร้า ${stats.orphans.length} · ลิงก์เสีย ${stats.brokenLinks.length}',
+      alert: toCheck > 0,
+    );
+
+    final types = _Panel(title: 'แยกตามประเภท', child: _TypeBars(stats: stats));
+    final statuses = _Panel(title: 'สถานะ', child: _StatusSplit(stats: stats));
+    final checks = _Panel(title: 'ต้องตรวจสอบ', child: _Checks(stats: stats, onOpen: onOpen));
+    final recent = _Panel(
+      title: 'แก้ไขล่าสุด',
+      child: Column(children: [for (final e in stats.recent.take(4)) _RecentRow(entry: e, onTap: () => onOpen(e))]),
+    );
+
+    return LayoutBuilder(builder: (context, box) {
+      // Phone and narrow windows: two by two (three across breaks Thai words mid-line).
+      final cardRows = box.maxWidth < 640
+          ? [
+              [total, related],
+              [events, check],
+            ]
+          : [
+              [total, related, events, check],
+            ];
+      Widget stack(List<Widget> panels) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < panels.length; i++) ...[if (i > 0) const SizedBox(height: 16), panels[i]],
+          ]);
+
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        header,
+        const SizedBox(height: 20),
+        for (final row in cardRows) ...[
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < row.length; i++) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: row[i])],
+            ]),
+          ),
+          const SizedBox(height: 12),
         ],
-        if (stats.orphans.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          _section('รายการกำพร้า — ยังไม่มีใครอ้างถึง (${stats.orphans.length})'),
-          for (final e in stats.orphans.take(8)) _row(e, typeMeta[e.type]!.label, () => onOpen(e)),
-        ],
-      ],
-    ]);
+        const SizedBox(height: 4),
+        if (box.maxWidth < 640)
+          stack([types, statuses, checks, recent])
+        else
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 6, child: stack([types, statuses])),
+            const SizedBox(width: 16),
+            Expanded(flex: 5, child: stack([checks, recent])),
+          ]),
+      ]);
+    });
   }
+}
 
-  Widget _section(String s) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(s, style: T.ui(13, w: FontWeight.w600, color: C.inkSoft)),
-      );
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.id, required this.value, required this.label, required this.note, this.alert = false, this.onTap});
+  final String id;
+  final int value;
+  final String label;
+  final String note;
+  final bool alert;
+  final VoidCallback? onTap;
 
-  Widget _pill(String label, VoidCallback onTap, {bool danger = false, IconData? icon}) => OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: danger ? C.accentLine : C.lineInput),
-          shape: RoundedRectangleBorder(borderRadius: R.c(8)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 18, color: C.inkSoft), const SizedBox(width: 6)],
-          Text(label, style: T.ui(13, color: danger ? C.accent : C.ink)),
-        ]),
-      );
-
-  Widget _row(Entry e, String trailing, VoidCallback onTap) => InkWell(
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: ValueKey('stat-$id'),
+      color: C.bgPanel,
+      shape: RoundedRectangleBorder(borderRadius: R.c(12), side: BorderSide(color: C.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(children: [
-            TypeGlyph(e.type, size: 26),
-            const SizedBox(width: 10),
-            Expanded(child: Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(14, w: FontWeight.w500))),
-            Text(trailing, style: T.ui(12, color: C.inkFaint)),
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$value', style: T.serif(34, w: FontWeight.w700, h: 1.3, color: alert ? C.accent : C.ink)),
+            Text(label, style: T.ui(13, w: FontWeight.w500, color: C.inkSoft)),
+            const SizedBox(height: 2),
+            Text(note, style: T.ui(12, color: C.inkFaint)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.bgPanel,
+        shape: RoundedRectangleBorder(borderRadius: R.c(12), side: BorderSide(color: C.line)),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: T.ui(12, w: FontWeight.w600, color: C.inkFaint)),
+            const SizedBox(height: 10),
+            child,
           ]),
         ),
       );
@@ -132,23 +212,166 @@ class _TypeBars extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
-            SizedBox(width: 84, child: Text(typeMeta[t]!.label, style: T.ui(13, color: C.inkSoft))),
+            TypeGlyph(t, size: 26),
+            const SizedBox(width: 12),
+            SizedBox(width: 84, child: Text(typeMeta[t]!.label, style: T.ui(13, w: FontWeight.w500))),
+            const SizedBox(width: 8),
             Expanded(
-              child: LayoutBuilder(builder: (_, c) {
-                final n = stats.byType[t]!;
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: n == 0 ? 0 : (c.maxWidth * n / max).clamp(6, c.maxWidth),
-                    height: 12,
-                    decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(3)),
-                  ),
-                );
-              }),
+              child: Container(
+                height: 12,
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(6)),
+                child: FractionallySizedBox(
+                  widthFactor: stats.byType[t]! / max,
+                  heightFactor: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(color: typeMeta[t]!.color, borderRadius: R.c(6))),
+                ),
+              ),
             ),
-            SizedBox(width: 28, child: Text('${stats.byType[t]}', textAlign: TextAlign.right, style: T.ui(13, w: FontWeight.w500))),
+            SizedBox(width: 32, child: Text('${stats.byType[t]}', textAlign: TextAlign.right, style: T.ui(13, w: FontWeight.w600, color: C.inkSoft))),
           ]),
         ),
     ]);
   }
+}
+
+class _StatusSplit extends StatelessWidget {
+  const _StatusSplit({required this.stats});
+  final WorldStats stats;
+
+  static const _order = [EntryStatus.canon, EntryStatus.draft, EntryStatus.idea];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(
+        borderRadius: R.c(7),
+        child: SizedBox(
+          height: 14,
+          child: Row(children: [
+            for (final s in _order)
+              if (stats.byStatus[s]! > 0) Expanded(flex: stats.byStatus[s]!, child: ColoredBox(color: statusMeta[s]!.bg, child: const SizedBox.expand())),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Wrap(spacing: 20, runSpacing: 8, children: [
+        for (final s in _order)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            StatusBadge(s),
+            const SizedBox(width: 8),
+            Text('${stats.byStatus[s]}', style: T.ui(13, color: C.inkSoft)),
+          ]),
+      ]),
+    ]);
+  }
+}
+
+/// Orphans and broken links in one box.
+class _Checks extends ConsumerWidget {
+  const _Checks({required this.stats, required this.onOpen});
+  final WorldStats stats;
+  final void Function(Entry) onOpen;
+
+  Future<void> _showOrphans(BuildContext context) async {
+    final picked = await showDialog<Entry>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('รายการกำพร้า', style: T.serif(18, w: FontWeight.w700)),
+        children: [
+          for (final e in stats.orphans)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, e),
+              child: Row(children: [
+                TypeGlyph(e.type, size: 26),
+                const SizedBox(width: 12),
+                Expanded(child: Text(e.title, style: T.ui(14))),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) onOpen(picked);
+  }
+
+  Widget _line(IconData icon, Color color, String title, String detail, {required String action, required Key key, required VoidCallback onTap}) => InkWell(
+        key: key,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))),
+          child: Row(children: [
+            Icon(icon, size: 22, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: T.ui(13, w: FontWeight.w600)),
+                Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkSoft)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Text(action, style: T.ui(12, w: FontWeight.w600, color: C.accent)),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (stats.orphans.isEmpty && stats.brokenLinks.isEmpty) {
+      return Text('ไม่มีรายการกำพร้าหรือลิงก์เสีย', style: T.ui(13, color: C.inkSoft));
+    }
+    final broken = stats.brokenLinks.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return Column(children: [
+      if (stats.orphans.isNotEmpty)
+        _line(
+          Icons.warning_amber_rounded,
+          C.accent,
+          'รายการกำพร้า ${stats.orphans.length} รายการ',
+          'ยังไม่มีรายการอื่นลิงก์ถึง — ${stats.orphans.map((e) => e.title).join(', ')}',
+          action: 'ดู',
+          key: const ValueKey('check-orphans'),
+          onTap: () => _showOrphans(context),
+        ),
+      for (final b in broken.take(8))
+        _line(
+          Icons.link_off,
+          C.danger,
+          'ลิงก์เสีย [[${b.key}]]',
+          'ใช้ใน ${b.value} รายการ',
+          action: 'สร้างรายการ',
+          key: ValueKey('check-broken-${b.key}'),
+          onTap: () async {
+            final e = await createFromBrokenLink(context, ref, b.key);
+            if (e != null) onOpen(e);
+          },
+        ),
+      if (broken.length > 8)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('และลิงก์เสียอีก ${broken.length - 8} ชื่อ', style: T.ui(12, color: C.inkFaint)),
+        ),
+    ]);
+  }
+}
+
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.entry, required this.onTap});
+  final Entry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.lineSoft))),
+          child: Row(children: [
+            TypeGlyph(entry.type, size: 30),
+            const SizedBox(width: 12),
+            Expanded(child: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(13, w: FontWeight.w600))),
+            const SizedBox(width: 8),
+            Text(relativeTime(entry.updated), style: T.ui(12, color: C.inkFaint)),
+          ]),
+        ),
+      );
 }

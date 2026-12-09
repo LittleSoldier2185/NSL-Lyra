@@ -23,7 +23,7 @@ void main() {
 
   late AppDatabase db;
 
-  Future<void> start(WidgetTester tester, {required Size size, double textScale = 1, bool seed = true}) async {
+  Future<void> start(WidgetTester tester, {required Size size, double textScale = 1, bool seed = true, Future<void> Function(Repository repo, String worldId)? prepare}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -35,6 +35,7 @@ void main() {
       final repo = Repository(db);
       final w = await repo.createWorld('หมู่เกาะเงาจันทร์');
       if (seed) await seedSampleWorld(repo, w.id);
+      await prepare?.call(repo, w.id);
     });
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
@@ -100,7 +101,7 @@ void main() {
 
     await tester.tap(find.text('ภาพรวม').last); // bottom bar tab
     await settle(tester);
-    expect(find.text('ตามประเภท'), findsOneWidget);
+    expect(find.text('แยกตามประเภท'), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
 
@@ -195,7 +196,7 @@ void main() {
     expect(find.byKey(const ValueKey('rail-timeline')), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-graph')), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-settings')), findsOneWidget);
-    expect(find.text('ตามประเภท'), findsOneWidget);
+    expect(find.text('แยกตามประเภท'), findsOneWidget);
     expect(find.text('Backlinks'), findsNothing); // no entry selected yet
 
     await tester.tap(find.text('ไลรา วาเลน').first);
@@ -242,6 +243,50 @@ void main() {
     await tester.tap(find.text('ไลรา วาเลน').first);
     await settle(tester);
     expect(find.byKey(const ValueKey('entry-edit')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stop(tester);
+  });
+
+  testWidgets('desktop: dashboard cards, checks and world menu', (tester) async {
+    // The sample world has no orphan, so add one. (Creating entries after the app is up stalls the test.)
+    await start(tester, size: desktop, prepare: (repo, worldId) async {
+      await repo.createEntry(worldId: worldId, type: EntryType.item, title: 'ของที่ไม่มีใครพูดถึง');
+    });
+    for (final id in ['total', 'relations', 'events', 'check']) {
+      expect(find.byKey(ValueKey('stat-$id')), findsOneWidget, reason: id);
+    }
+    expect(find.byKey(const ValueKey('backup-now')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('check-orphans')));
+    await settle(tester);
+    expect(find.byType(SimpleDialog), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('world-menu')));
+    await settle(tester);
+    expect(find.text('เปลี่ยนชื่อ'), findsOneWidget);
+    expect(find.text('ลบโลกนี้'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('stat-events')));
+    await settle(tester);
+    expect(find.byType(TimelineView), findsOneWidget);
+    expect(find.byKey(const ValueKey('backup-now')), findsNothing);
+    await stop(tester);
+  });
+
+  testWidgets('dashboard does not overflow: phone and narrowest desktop with large text', (tester) async {
+    await start(tester, size: const Size(wideBreakpoint, 700), textScale: 1.3);
+    expect(find.byKey(const ValueKey('stat-check')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stop(tester);
+
+    await start(tester, size: const Size(320, 700), textScale: 1.5);
+    await tester.tap(find.text('ภาพรวม').last);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('stat-check')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await stop(tester);
   });

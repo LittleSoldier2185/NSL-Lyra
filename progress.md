@@ -242,3 +242,12 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - Checked with rendered screenshots (test renderer, not the real Windows app).
 - **Seen, not fixed:** at the narrowest desktop width (900 px) the fixed 320 px right column leaves the reading column about 150 px wide (predates this change). Right column (cover, date block, "ลิงก์เข้า"), type chips and filter bar are still the old design.
 - `image_ui_test` "add, change and remove a picture" fails now and then even on its own (1 of 3 runs): it waits a fixed ~0.5 s for the picture to be processed.
+
+## 2026-12-09 — Round 2, phase 1: dashboard (redesign step 2)
+- `world_dashboard.dart` rebuilt after the canvas: four number cards (items + added in 7 days, relations, timeline events + year span, needs checking), "แยกตามประเภท" bars, "สถานะ" split bar, one "ต้องตรวจสอบ" box (orphans → list dialog; each broken link → create entry), "แก้ไขล่าสุด" (4 rows).
+- Cards for relations and events open the graph and timeline. PC top bar has "สำรองตอนนี้" on this page. Switch world / new world are buttons; rename and delete moved into a ⋯ menu. The old timeline / graph pill buttons are gone (the rail and bottom bar cover them).
+- Layout: four cards in a row and two columns from about 640 px of content width; otherwise 2×2 cards and one column. **Phone differs from the design:** 2×2 cards instead of three (three across broke Thai words mid-line).
+- `computeStats` gained `addedThisWeek`. "Orphan" keeps the app's meaning (no other entry links to it); the design says "no links in or out".
+- Checked with rendered screenshots (desktop, 900 px, phone) — not the real Windows app. 210 tests pass, analyze clean.
+- **Not done / open:** the canvas shows no list column on this page (it hides it on dashboard, timeline and graph, with a "รายการ" rail item). The app keeps the list column always visible (decision of 2026-12-06). Not changed; needs the user's decision.
+- Test note: creating entries after the app is on screen stalls a widget test — use the `prepare` argument of `start()`.

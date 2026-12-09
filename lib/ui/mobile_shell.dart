@@ -140,14 +140,18 @@ class _MobileListPageState extends ConsumerState<MobileListPage> {
   }
 }
 
-/// Android "โลก" tab: overview and world management.
+/// Android "ภาพรวม" tab: overview and world management.
 class MobileWorldPage extends ConsumerWidget {
   const MobileWorldPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: C.bg, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(
+        backgroundColor: C.bg,
+        surfaceTintColor: Colors.transparent,
+        title: Text('ภาพรวมโลก', style: T.ui(16, w: FontWeight.w600)),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         child: WorldDashboard(

@@ -143,9 +143,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                               : SingleChildScrollView(
                               child: Center(
                                 child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 720),
+                                  constraints: BoxConstraints(maxWidth: view == MainView.overview ? 1100 : 720),
                                   child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(40, 36, 40, 60),
+                                    padding: view == MainView.overview ? const EdgeInsets.fromLTRB(32, 28, 32, 40) : const EdgeInsets.fromLTRB(40, 36, 40, 60),
                                     child: view == MainView.timeline
                                         ? TimelineView(onOpen: open)
                                         : WorldDashboard(
@@ -271,7 +271,7 @@ class _TopBar extends ConsumerWidget {
     final saved = ref.watch(savedProvider);
     final here = entry != null
         ? [typeMeta[entry!.type]!.label, entry!.title]
-        : [const {MainView.overview: 'ภาพรวม', MainView.timeline: 'ไทม์ไลน์', MainView.graph: 'กราฟ'}[view]!];
+        : [const {MainView.overview: 'ภาพรวมโลก', MainView.timeline: 'ไทม์ไลน์', MainView.graph: 'กราฟ'}[view]!];
     return Container(
       height: 60,
       color: C.bg,
@@ -319,6 +319,15 @@ class _TopBar extends ConsumerWidget {
               ]),
             ),
           ),
+          if (entry == null && view == MainView.overview) ...[
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('backup-now'),
+              onPressed: () => backupNow(context, ref),
+              icon: const Icon(Icons.file_download_outlined, size: 18),
+              label: Text('สำรองตอนนี้', style: T.ui(13, w: FontWeight.w500)),
+            ),
+          ],
           if (entry != null) ...[
             const SizedBox(width: 12),
             if (editing)

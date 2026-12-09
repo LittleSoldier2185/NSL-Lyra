@@ -10,6 +10,7 @@ class WorldStats {
     required this.recent,
     required this.orphans,
     required this.brokenLinks,
+    this.addedThisWeek = 0,
   });
 
   final int total;
@@ -24,10 +25,14 @@ class WorldStats {
 
   /// `[[names]]` that match no entry, with how many entries use each.
   final Map<String, int> brokenLinks;
+
+  /// Entries created in the last seven days.
+  final int addedThisWeek;
 }
 
 /// Link targets resolve by title first, then alias (same as the reader).
-WorldStats computeStats(List<Entry> entries, {int recentCount = 6}) {
+WorldStats computeStats(List<Entry> entries, {int recentCount = 6, DateTime? now}) {
+  final weekAgo = (now ?? DateTime.now()).subtract(const Duration(days: 7));
   final byName = <String, Entry>{};
   for (final e in entries) {
     for (final a in decodeList(e.aliases)) {
@@ -59,5 +64,6 @@ WorldStats computeStats(List<Entry> entries, {int recentCount = 6}) {
     recent: sorted.take(recentCount).toList(),
     orphans: entries.where((e) => !linkedTo.contains(e.id)).toList(),
     brokenLinks: broken,
+    addedThisWeek: entries.where((e) => e.created.isAfter(weekAgo)).length,
   );
 }
