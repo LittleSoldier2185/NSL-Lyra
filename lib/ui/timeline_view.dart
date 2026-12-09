@@ -7,6 +7,8 @@ import '../data/database.dart';
 import '../data/repository.dart';
 import '../providers.dart';
 import '../theme.dart';
+import 'entry_detail.dart' show StatusBadge;
+import 'entry_list.dart' show TypeGlyph;
 import 'order_conflicts.dart';
 
 /// The world timeline: dated entries grouped by year, filterable by who/what is involved.
@@ -26,6 +28,7 @@ class TimelineView extends ConsumerWidget {
     final constraints = ref.watch(orderConstraintsProvider);
     final datedById = {for (final i in items) i.entry.id: i};
     final conflicted = order.conflictedEntries;
+    final dateWidth = MediaQuery.sizeOf(context).width < 600 ? 84.0 : 132.0;
 
     String range(Placement p) {
       final y = cal.yearLabel.isEmpty ? '' : '${cal.yearLabel} ';
@@ -74,6 +77,8 @@ class TimelineView extends ConsumerWidget {
     _TimelineRow undatedRow(Entry e, String label) => _TimelineRow(
           key: ValueKey('relative-${e.id}'),
           entry: e,
+          dateWidth: dateWidth,
+          sub: '',
           label: label,
           note: conditions(e.id),
           estimated: true,
@@ -83,29 +88,26 @@ class TimelineView extends ConsumerWidget {
         );
 
     final children = <Widget>[];
-    int? year;
     for (final id in sequence) {
       final item = datedById[id];
       if (item == null) {
-        children.add(undatedRow(byId[id]!, 'ประมาณ ${range(order.placements[id]!)}'));
+        children.add(undatedRow(byId[id]!, '≈ ${range(order.placements[id]!)}'));
         continue;
-      }
-      if (item.start.year != year) {
-        year = item.start.year;
-        children.add(Padding(
-          padding: EdgeInsets.only(top: children.isEmpty ? 0 : 18, bottom: 6),
-          child: Text('${cal.yearLabel.isEmpty ? '' : '${cal.yearLabel} '}$year', style: T.serif(18, w: FontWeight.w700, color: C.accent)),
-        ));
       }
       children.add(_TimelineRow(
         key: ValueKey('dated-$id'),
         entry: item.entry,
+        dateWidth: dateWidth,
+        sub: 'วันที่แน่นอน',
         label: cal.formatSpan(item.start, item.end),
         participantIds: item.participantIds,
         warn: conflicted.contains(id),
         byId: byId,
         onOpen: onOpen,
       ));
+    }
+    if (children.isNotEmpty && children.last is _TimelineRow) {
+      children[children.length - 1] = (children.last as _TimelineRow).asLast();
     }
     final troubledShown = [for (final e in troubled) if (passes(e.id)) e];
     final unplacedShown = [for (final e in unplaced) if (passes(e.id)) e];
@@ -125,7 +127,7 @@ class TimelineView extends ConsumerWidget {
           TextButton(onPressed: () => showCalendarDialog(context, ref), child: Text('ตั้งค่าปฏิทิน', style: T.ui(13, color: C.accent))),
       ]),
       const SizedBox(height: 4),
-      Text('${items.length} เหตุการณ์ที่มีวันที่', style: T.ui(14, color: C.inkSoft)),
+      Text('${world?.name ?? ''} · ${items.length} เหตุการณ์ที่มีวันที่', style: T.ui(14, color: C.inkSoft)),
       if (involved.isNotEmpty) ...[
         const SizedBox(height: 14),
         Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -198,29 +200,53 @@ class _TimelineRow extends StatefulWidget {
     super.key,
     required this.entry,
     required this.label,
+    required this.sub,
     required this.byId,
     required this.onOpen,
+    required this.dateWidth,
     this.note = '',
     this.participantIds = const [],
     this.estimated = false,
     this.warn = false,
+    this.last = false,
   });
   final Entry entry;
 
-  /// The date, estimated range or state shown above the title.
+  /// The date or estimated range, shown in the left column.
   final String label;
+
+  /// Small text under [label], e.g. "วันที่แน่นอน".
+  final String sub;
 
   /// The ordering conditions of an undated event.
   final String note;
   final List<String> participantIds;
 
-  /// No date of its own: drawn with a hollow dot.
+  /// No date of its own: drawn with a hollow dot and a dashed line.
   final bool estimated;
 
   /// Part of an ordering conflict.
   final bool warn;
+  final bool last;
+  final double dateWidth;
   final Map<String, Entry> byId;
   final void Function(Entry) onOpen;
+
+  /// Same row without the line running on below it.
+  _TimelineRow asLast() => _TimelineRow(
+        key: key,
+        entry: entry,
+        label: label,
+        sub: sub,
+        byId: byId,
+        onOpen: onOpen,
+        dateWidth: dateWidth,
+        note: note,
+        participantIds: participantIds,
+        estimated: estimated,
+        warn: warn,
+        last: true,
+      );
 
   @override
   State<_TimelineRow> createState() => _TimelineRowState();
@@ -235,82 +261,167 @@ class _TimelineRowState extends State<_TimelineRow> {
     final e = widget.entry;
     final color = typeMeta[e.type]!.color;
     final people = [for (final id in widget.participantIds) if (byId[id] != null) byId[id]!];
+    final marked = _open || widget.warn;
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: 18,
-          child: Stack(alignment: Alignment.topCenter, children: [
-            Positioned.fill(child: Center(child: Container(width: 2, color: C.line))),
+          width: widget.dateWidth,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(widget.label,
+                  textAlign: TextAlign.right,
+                  style: T.ui(widget.estimated ? 13 : 14, w: FontWeight.w700, color: widget.estimated ? C.inkSoft : C.ink)),
+              if (widget.sub.isNotEmpty) Text(widget.sub, textAlign: TextAlign.right, style: T.ui(12, color: C.inkSoft)),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 14,
+          child: Stack(children: [
+            if (!widget.last)
+              Positioned(
+                left: 6,
+                top: 20,
+                bottom: -4,
+                width: 2,
+                child: widget.estimated ? CustomPaint(painter: _DashedLine(C.lineInput)) : ColoredBox(color: C.line),
+              ),
             Positioned(
               top: 6,
               child: Container(
-                width: 10,
-                height: 10,
+                width: 14,
+                height: 14,
                 decoration: BoxDecoration(
                   color: widget.estimated ? C.bg : color,
-                  border: widget.estimated ? Border.all(color: color, width: 2) : null,
                   shape: BoxShape.circle,
+                  border: widget.estimated ? Border.all(color: color, width: 2) : Border.all(color: C.bg, width: 2),
+                  boxShadow: widget.estimated ? null : [BoxShadow(color: color, spreadRadius: 1)],
                 ),
               ),
             ),
           ]),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
-          child: InkWell(
-            key: ValueKey('event-card-${e.id}'),
-            borderRadius: R.c(8),
-            onTap: () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 2, 6, 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  if (widget.warn) ...[
-                    Icon(Icons.warning_amber_rounded, key: ValueKey('event-warn-${e.id}'), size: 18, color: C.danger),
-                    const SizedBox(width: 4),
-                  ],
-                  Expanded(child: Text(widget.label, style: T.ui(12, color: C.inkFaint))),
-                ]),
-                const SizedBox(height: 2),
-                Text(e.title, style: T.ui(15, w: FontWeight.w600, color: color)),
-                if (widget.note.isNotEmpty) Text(widget.note, style: T.ui(12, color: C.inkSoft)),
-                if (e.summary.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(e.summary, style: T.serif(13, color: C.inkSoft, h: 1.6)),
-                ],
-                if (_open) ...[
-                  if (e.body.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(e.body.trim(), maxLines: 12, overflow: TextOverflow.ellipsis, style: T.serif(13, color: C.ink, h: 1.7)),
-                  ],
-                  const SizedBox(height: 6),
-                  TextButton(
-                    key: ValueKey('event-open-${e.id}'),
-                    onPressed: () => onOpen(e),
-                    child: Text('เปิดรายการ', style: T.ui(13, color: C.accent)),
-                  ),
-                ],
-                if (people.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 6, runSpacing: 4, children: [
-                    for (final p in people)
-                      GestureDetector(
-                        onTap: () => onOpen(p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(4)),
-                          child: Text(p.title, style: T.ui(12, color: C.inkSoft)),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Material(
+              color: C.bg,
+              shape: RoundedRectangleBorder(
+                borderRadius: R.c(_open ? 14 : 12),
+                side: BorderSide(color: marked ? C.accent : C.line, width: marked ? 2 : 1),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('event-card-${e.id}'),
+                onTap: () => setState(() => _open = !_open),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: _open ? 16 : 14, vertical: _open ? 14 : 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      TypeGlyph(e.type, size: _open ? 38 : 34),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            if (widget.warn) ...[
+                              Icon(Icons.warning_amber_rounded, key: ValueKey('event-warn-${e.id}'), size: 18, color: C.danger),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(child: Text(e.title, style: T.ui(_open ? 18 : 14, w: _open ? FontWeight.w700 : FontWeight.w600))),
+                          ]),
+                          if (_open)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Row(children: [
+                                StatusBadge(e.status),
+                                const SizedBox(width: 8),
+                                Flexible(child: Text(widget.label, style: T.ui(12, color: C.inkSoft))),
+                              ]),
+                            )
+                          else if (e.summary.isNotEmpty)
+                            Text(e.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkSoft)),
+                        ]),
+                      ),
+                      Icon(_open ? Icons.expand_less : Icons.expand_more, size: 20, color: C.inkFaint),
+                    ]),
+                    if (widget.note.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: C.accentTint, borderRadius: R.c(6)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.swap_vert, size: 14, color: C.accent),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(widget.note, style: T.ui(12, color: C.accent))),
+                        ]),
+                      ),
+                    ],
+                    if (_open) ...[
+                      if (e.body.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(e.body.trim(), maxLines: 12, overflow: TextOverflow.ellipsis, style: T.serif(15, color: C.ink, h: 1.9)),
+                      ],
+                      if (people.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Wrap(spacing: 8, runSpacing: 6, children: [
+                          for (final p in people)
+                            InkWell(
+                              borderRadius: R.c(8),
+                              onTap: () => onOpen(p),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                                decoration: BoxDecoration(color: C.bgChip, borderRadius: R.c(8)),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  TypeGlyph(p.type, size: 20),
+                                  const SizedBox(width: 6),
+                                  Text(p.title, style: T.ui(12, w: FontWeight.w500)),
+                                ]),
+                              ),
+                            ),
+                        ]),
+                      ],
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: ValueKey('event-open-${e.id}'),
+                          onPressed: () => onOpen(e),
+                          child: Text('เปิดรายการ', style: T.ui(13, w: FontWeight.w600, color: C.accent)),
                         ),
                       ),
+                    ] else if (people.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(people.map((p) => p.title).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.ui(12, color: C.inkFaint)),
+                    ],
                   ]),
-                ],
-              ]),
+                ),
+              ),
             ),
           ),
+          ]),
         ),
       ]),
     );
   }
+}
+
+class _DashedLine extends CustomPainter {
+  _DashedLine(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    for (double y = 0; y < size.height; y += 10) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 5), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLine old) => old.color != color;
 }
 
 /// Edit the world's calendar naming: the word before the year, and month names.

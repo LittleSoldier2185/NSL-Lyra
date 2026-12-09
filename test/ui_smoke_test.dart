@@ -297,7 +297,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rail-timeline')));
     await settle(tester);
     final timeline = find.byType(TimelineView);
-    expect(find.descendant(of: timeline, matching: find.text('ปีที่ 401')), findsOneWidget);
+    expect(find.descendant(of: timeline, matching: find.text('2 เดือนคลื่น ปีที่ 401')), findsOneWidget);
     expect(find.descendant(of: timeline, matching: find.text('สมาคมเข็มทิศ')), findsOneWidget);
 
     await tester.tap(find.text('ทั้งหมด ▾'));
@@ -311,7 +311,8 @@ void main() {
     // The event's detail shows its span in the world's calendar.
     await tester.tap(find.descendant(of: timeline, matching: find.text('เข็มทิศไร้เหนือ')));
     await settle(tester);
-    expect(find.text('2 เดือนคลื่น ปีที่ 401'), findsOneWidget);
+    // Opening the card shows the span again in its header, and the body.
+    expect(find.text('2 เดือนคลื่น ปีที่ 401'), findsNWidgets(2));
     await stop(tester);
   });
 
@@ -319,7 +320,7 @@ void main() {
     await start(tester, size: phone, textScale: 1.5);
     await tester.tap(find.text('ไทม์ไลน์').last); // bottom bar tab, straight to the timeline
     await settle(tester);
-    expect(find.text('ปีที่ 212'), findsOneWidget);
+    expect(find.textContaining('ปีที่ 212'), findsOneWidget);
     expect(find.text('พายุปีกำแพง'), findsOneWidget);
     await stop(tester);
   });

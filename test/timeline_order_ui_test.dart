@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('an undated event ordered after a dated one shows its estimated range', (tester) async {
     await show(tester, conflict: false);
-    expect(find.textContaining('ประมาณ'), findsOneWidget);
+    expect(find.textContaining('≈'), findsOneWidget);
     expect(find.textContaining('314–322'), findsOneWidget);
     expect(find.byKey(const ValueKey('order-conflicts')), findsNothing);
     await close(tester);

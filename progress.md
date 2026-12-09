@@ -251,3 +251,9 @@ Compared with the "NSL Lyra — UI Redesign" canvas. Agreed order: (1) list rows
 - Checked with rendered screenshots (desktop, 900 px, phone) — not the real Windows app. 210 tests pass, analyze clean.
 - **Not done / open:** the canvas shows no list column on this page (it hides it on dashboard, timeline and graph, with a "รายการ" rail item). The app keeps the list column always visible (decision of 2026-12-06). Not changed; needs the user's decision.
 - Test note: creating entries after the app is on screen stalls a widget test — use the `prepare` argument of `start()`.
+
+## 2026-12-09 — Round 2, phase 1: timeline view (redesign step 3, part 1)
+- `timeline_view.dart` rows redone after the canvas: date column on the left (date + "วันที่แน่นอน"), dot on a line (dashed line and hollow dot for events placed only by conditions), card with type glyph, title and summary. Tapping a card opens it: bigger title, status, body, who took part (chips with glyphs), "เปิดรายการ". Conflict rows get an accent border and warning icon; the "after / before …" conditions show as a chip in the card.
+- Year headings removed (the design shows the date on each row). Undated placements now read "≈ …" instead of "ประมาณ …". Date column is 132 px wide on desktop, 84 px on phone; long dates wrap.
+- **Not done yet (step 3, part 2):** the three-mode time panel (exact date / year range / relative to another event, with the estimate bar) and auto-fix suggestions for conflicts; the "ยังไม่มีวันที่" page on phone; top-bar filter/new-event buttons. The editor's time section is unchanged.
+- Verified with rendered screenshots (desktop, phone); analyze clean; full tests pass apart from known flaky ones.
